@@ -35,6 +35,12 @@ Vagrant.configure('2') do |configuration|
                 machine.vm.network 'private_network', ip: ip_v4_address
             end
 
+            # A third adapter on the home network, where phones reach the server.
+            if (machine_configuration[:is_bridged])
+
+                machine.vm.network 'public_network', bridge: detect_bridge_adapter
+            end
+
             if (machine_configuration.key?(:synced_folders))
 
                 machine_configuration[:synced_folders].each do |synced_folder|

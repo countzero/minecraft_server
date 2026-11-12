@@ -25,6 +25,22 @@ authorize_public_key = <<-SHELL
         echo "#{public_key}" >> /home/vagrant/.ssh/authorized_keys
 SHELL
 
+# The host adapter that carries the home network, so a phone can reach the
+# target. MINECRAFT_SERVER_BRIDGE overrides the detection, which takes the first
+# adapter that is up and has an address other than a link-local one.
+def detect_bridge_adapter
+    return ENV['MINECRAFT_SERVER_BRIDGE'] if ENV['MINECRAFT_SERVER_BRIDGE']
+
+    vboxmanage = File.join(ENV.fetch('VBOX_MSI_INSTALL_PATH', ''), 'VBoxManage')
+    adapters = IO.popen([vboxmanage, 'list', 'bridgedifs'], &:read).split(/\r?\n\r?\n/)
+    adapter = adapters.find do |block|
+        block =~ /^Status:\s+Up$/ &&
+            block =~ /^IPAddress:\s+(\d+\.\d+\.\d+\.\d+)$/ &&
+            !$1.start_with?('169.254.', '0.')
+    end
+    adapter && adapter[/^Name:\s+(.+)$/, 1].strip
+end
+
 # The base box leaves GRUB's install device empty, which fails every upgrade of
 # grub-pc and with it the first apt dist-upgrade.
 select_grub_install_device = <<-SHELL
@@ -45,6 +61,7 @@ MACHINE_CONFIGURATIONS = [
         :box_version => BOX_VERSION,
         :box_architecture => 'amd64',
         :ip_v4_addresses => ['10.0.0.60'],
+        :is_bridged => true,
         :is_primary => false,
         :starts_on_vagrant_up => true,
         :cpus => 2,

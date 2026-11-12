@@ -13,6 +13,11 @@ Both run on the VirtualBox host-only network 10.0.0.0/24, defined in
 | `minecraft-server-local`   | 10.0.0.60 | The target: mimics the box, has no Ansible on it                   |
 | `minecraft-server-ansible` | 10.0.0.61 | The controller: runs Debian's `ansible` against the target and box |
 
+The target also has a bridged adapter on the home network, so a phone reaches
+its server: the router assigns its address, and Windows finds it as
+`minecraft-server-local.local`. `machines.rb` bridges the first host adapter
+that is up with a routable address; `MINECRAFT_SERVER_BRIDGE` names another one.
+
 Each is reached as `<machine>.home.arpa` from the other, through `/etc/hosts`.
 The controller sees `infrastructure/provisioning/` as
 `/home/vagrant/provisioning`, a VirtualBox synced folder, so an edit on Windows
@@ -90,7 +95,11 @@ each at the line that does it:
 
 The VMs cannot stand in for the box everywhere:
 
-- Vagrant configures the target's network through ifupdown and its default route
-  is the NAT adapter, so the `network` role, the *LAN* list and `minecraft.local`
-  are tested on the box only.
+- Vagrant configures the target's network through ifupdown, so the `network`
+  role is tested on the box only.
+- The target's first default route is the NAT adapter, which carries the *LAN*
+  list announcement away from the home network; the list is a box test.
+- The bridged adapter runs over the host's Wi-Fi, through which IPv6 may be
+  unreliable: one Java join at `minecraft-server-local.local` timed out while
+  later ones over IPv4 joined, and the cause was not captured.
 - SMART, sensors, temperatures and MSPT describe the host, not the box.
