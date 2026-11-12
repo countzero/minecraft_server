@@ -1,0 +1,20 @@
+#
+# Install a specific Docker engine version, so the practice VM and the box run
+# the same one. Unattended-upgrades does not cover Docker's repository, so the
+# engine moves only when these pins move.
+#
+# Use the following to list all available versions in the repository:
+#
+#     apt-cache policy containerd.io docker-ce docker-ce-cli docker-buildx-plugin docker-compose-plugin
+#
+- name: Install a specific version of the Docker CE packages.
+  ansible.builtin.apt:
+    name:
+      - containerd.io=2.4.2-3~debian.{{ ansible_distribution_major_version }}~{{ ansible_distribution_release }}
+      - docker-ce=5:29.9.3-1~debian.{{ ansible_distribution_major_version }}~{{ ansible_distribution_release }}
+      - docker-ce-cli=5:29.9.3-1~debian.{{ ansible_distribution_major_version }}~{{ ansible_distribution_release }}
+      - docker-buildx-plugin=0.39.0-1~debian.{{ ansible_distribution_major_version }}~{{ ansible_distribution_release }}
+      - docker-compose-plugin=5.7.1-1~debian.{{ ansible_distribution_major_version }}~{{ ansible_distribution_release }}
+    state: present
+  tags:
+    - docker

@@ -1,0 +1,6 @@
+# The following roles start containers, which need the daemon configured now,
+# not at the end of the play.
+- name: Flush all event handlers to also restart the docker daemon.
+  ansible.builtin.meta: flush_handlers
+  tags:
+    - docker

@@ -32,7 +32,8 @@ measured rather than estimated.
   otherwise ignore, and leaves the cable preferred (NetworkManager's default
   route metric 100 for Ethernet, 600 for Wi-Fi). Wi-Fi profiles are added by hand
   with `nmcli` before a trip, and the role never removes a connection it did not
-  create.
+  create. It also turns SSH to key-only (`PasswordAuthentication no`), refusing
+  while the `ansible` user has no authorized key.
 - **Automatic undo** for every network or SSH change: before applying, the role
   backs up the old configuration and schedules
   `systemd-run --on-active=5min --unit=network-undo` to restore it and reboot;
@@ -90,8 +91,9 @@ The first five run now, beside the other plans; the rest wait for their roles.
 - [ ] Record `smartctl --all`, start `smartctl --test=long`, and put attributes
       177 and 241 and the result in `docs/hardware.md`.
 - [ ] Write `inventory/production/hosts.yml` and the `ssh.config` entry; run
-      `ansible-playbook --inventory ./inventory/production --check --diff` once
-      the roles of `practice_environment.md` pass on the VM.
+      `ansible-playbook --inventory ./inventory/production --check --diff`; the
+      `common` and `docker` roles already pass on the practice VM
+      (`docs/practice_environment.md`).
 - [ ] Apply the production playbook with `common` and `docker`.
 - [ ] Write the `network` role with the automatic undo; apply it over the cable;
       prove the undo by applying a deliberately broken setting.

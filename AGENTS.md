@@ -32,9 +32,9 @@ names and addresses are fixed.
 - Any uncommitted change or untracked file you did not create belongs to another
   session: never restore, reset, stash, move or delete it. Run
   `git status --porcelain -u` at task start and again before `git commit`.
-- Only the session owning `docs/plans/practice_environment.md` runs
-  `vagrant up`, `vagrant destroy` or `vagrant provision`; every other session runs
-  `ansible-playbook --limit <host> --tags <role>` in the controller VM.
+- `vagrant destroy` and `vagrant provision` run only when no other session uses
+  the practice VMs; every other change runs one role with `--limit` and `--tags`
+  (`docs/practice_environment.md` → *Sharing the VMs*).
 - A file owned by another plan is changed only after asking the user.
 
 ## Agent Autonomy
@@ -117,8 +117,9 @@ English prose.
 Paths are relative to the repository root; the sentence is the document's own
 opening line.
 
-| Document                  | When to read                                                                          |
-| ------------------------- | ------------------------------------------------------------------------------------- |
-| `docs/documentation.md`   | Read before adding or moving a paragraph in `AGENTS.md`, `docs/`, a skill or a README |
-| `docs/hardware.md`        | Read when choosing settings that depend on the machine, or when replacing it          |
-| `docs/version_control.md` | Read when writing a commit message or a changelog entry, or cutting a release         |
+| Document                       | When to read                                                                                              |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| `docs/documentation.md`        | Read before adding or moving a paragraph in `AGENTS.md`, `docs/`, a skill or a README                     |
+| `docs/hardware.md`             | Read when choosing settings that depend on the machine, or when replacing it                              |
+| `docs/practice_environment.md` | Read when starting, using or rebuilding the practice VMs, or running a role against them                  |
+| `docs/version_control.md`      | Read when writing a commit message or a changelog entry, or cutting a release                             |

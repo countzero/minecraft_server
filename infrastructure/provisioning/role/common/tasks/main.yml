@@ -1,0 +1,3 @@
+- ansible.builtin.import_tasks: prepare_apt.yml
+- ansible.builtin.import_tasks: install_common_packages.yml
+- ansible.builtin.import_tasks: install_unattended_upgrades.yml

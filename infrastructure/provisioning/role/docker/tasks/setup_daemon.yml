@@ -1,0 +1,38 @@
+- name: Copy the daemon.json file to '/etc/docker/daemon.json'.
+  ansible.builtin.copy:
+    src: daemon.json
+    dest: /etc/docker/daemon.json
+    owner: root
+    group: root
+    mode: '0644'
+  notify:
+    - Restart the docker daemon.
+  tags:
+    - docker
+
+- name: Create the drop-in directory of the docker service.
+  ansible.builtin.file:
+    path: /etc/systemd/system/docker.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+  tags:
+    - docker
+
+# dockerd waits for the longest container stop timeout plus 5 s (moby
+# daemon/daemon.go, shutdownTimeout), but docker.service sets no TimeoutStopSec,
+# so systemd's default of 90 s would cut the server's 2-minute save short.
+- name: Let systemd wait for the containers to stop.
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/docker.service.d/stop_timeout.conf
+    content: |
+      [Service]
+      TimeoutStopSec=180
+    owner: root
+    group: root
+    mode: '0644'
+  notify:
+    - Restart the docker daemon.
+  tags:
+    - docker

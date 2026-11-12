@@ -1,0 +1,16 @@
+#
+# The playbook for the portable Minecraft server.
+#
+
+# Provisions the machine that runs Ansible.
+- hosts: ansible-machines
+  become: true
+  roles:
+    - common
+
+# Provisions the machines that run the Minecraft server: the practice VM and the box.
+- hosts: minecraft-machines
+  become: true
+  roles:
+    - common
+    - docker

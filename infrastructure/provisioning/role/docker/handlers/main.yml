@@ -1,0 +1,5 @@
+- name: Restart the docker daemon.
+  ansible.builtin.systemd_service:
+    name: docker
+    daemon_reload: true
+    state: restarted

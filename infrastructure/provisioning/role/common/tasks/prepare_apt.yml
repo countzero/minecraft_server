@@ -1,0 +1,20 @@
+# The apt module does not support --allow-releaseinfo-change, which a new
+# Debian point release needs. (https://github.com/ansible/ansible/issues/48352)
+- name: Update the repositories cache when it is older than an hour.
+  ansible.builtin.shell: |
+    if [[ -f /var/cache/apt/pkgcache.bin ]] &&
+       (( $(date +%s) - $(stat --format=%Y /var/cache/apt/pkgcache.bin) < 3600 ))
+    then echo fresh
+    else apt-get update --yes --allow-releaseinfo-change > /dev/null && echo updated
+    fi
+  register: repositories_cache
+  changed_when: repositories_cache.stdout == 'updated'
+  tags:
+    - common
+
+# The base box and a fresh install lag behind the current point release.
+- name: Upgrade all packages to the current point release.
+  ansible.builtin.apt:
+    upgrade: dist
+  tags:
+    - common

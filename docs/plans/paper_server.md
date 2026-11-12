@@ -26,7 +26,7 @@ the disk dies, once the backups have been pulled off the box.
   add`, which persists in `/data/whitelist.json`. Rejected: an Ansible vault for
   player names, a secret to manage for no threat on a home network.
 - **`stop_grace_period: 2m`**, so a shutdown saves the world; the `docker` role's
-  drop-in lets systemd wait that long (`practice_environment.md`).
+  drop-in lets systemd wait that long.
 - **`itzg/mc-backup`**, pinned: tar every 2 hours, paused while nobody is online,
   backups older than 7 days pruned. It mounts `/data` read-only and reads the
   RCON password the server writes to `/data/.rcon-cli.env`, so no password is
@@ -79,12 +79,14 @@ announcement script and its unit), its line in `playbook/site.yml`, and
 
 ## Steps
 
-Starts once `practice_environment.md` has the target VM up with the `docker`
-role.
+The target VM runs the `docker` role (`docs/practice_environment.md`), so the
+steps start now.
 
 - [ ] Write `files/compose.yaml` and the tasks that create the folders, deploy
       it and start it; run the role on `minecraft-server-local`.
-- [ ] Join from Windows at `minecraft-server-local.home.arpa`.
+- [ ] **Stop for the user**: add `10.0.0.60 minecraft-server-local.home.arpa` to
+      the Windows hosts file (needs admin rights); then join from Windows at
+      `minecraft-server-local.home.arpa`.
 - [ ] Check that a backup appears in `/srv/minecraft_server/backups` and that
       `restore-tar-backup` brings an emptied `data` folder back.
 - [ ] `sudo poweroff` the VM with a player online: the log shows the save

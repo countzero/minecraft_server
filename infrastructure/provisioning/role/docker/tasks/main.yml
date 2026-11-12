@@ -1,0 +1,4 @@
+- ansible.builtin.import_tasks: add_repository.yml
+- ansible.builtin.import_tasks: install_docker_ce.yml
+- ansible.builtin.import_tasks: setup_daemon.yml
+- ansible.builtin.import_tasks: restart_docker_daemon.yml

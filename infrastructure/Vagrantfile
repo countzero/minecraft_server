@@ -1,0 +1,92 @@
+#
+# Minecraft Server Practice Environment
+#
+# Two VirtualBox machines: a target that mimics the box and a controller that
+# runs the same Ansible playbook against it (docs/practice_environment.md).
+#
+
+ENV['VAGRANT_EXPERIMENTAL'] = 'typed_triggers'
+
+require_relative './configuration/machines'
+
+Vagrant.configure('2') do |configuration|
+
+    # The controller reaches the target with the host's key through the agent.
+    configuration.ssh.forward_agent = true
+
+    configuration.vm.synced_folder '.', '/vagrant', :disabled => true
+
+    MACHINE_CONFIGURATIONS.each do |machine_configuration|
+
+        configuration.vm.define(
+            machine_configuration[:name],
+            autostart: machine_configuration[:starts_on_vagrant_up],
+            primary: machine_configuration[:is_primary]
+        ) do |machine|
+
+            machine.vm.box = machine_configuration[:box]
+            machine.vm.box_version = machine_configuration[:box_version]
+            machine.vm.box_architecture = machine_configuration[:box_architecture]
+
+            machine.vm.hostname = "#{machine_configuration[:name]}.home.arpa"
+
+            machine_configuration[:ip_v4_addresses].each do |ip_v4_address|
+
+                machine.vm.network 'private_network', ip: ip_v4_address
+            end
+
+            if (machine_configuration.key?(:synced_folders))
+
+                machine_configuration[:synced_folders].each do |synced_folder|
+
+                    # Ansible ignores an ansible.cfg in a world-writable directory.
+                    machine.vm.synced_folder synced_folder[:host],
+                        synced_folder[:guest],
+                        mount_options: ['dmode=775,fmode=664']
+                end
+            end
+
+            if (machine_configuration.key?(:shell_inline_provisioning))
+
+                machine.vm.provision 'shell',
+                    privileged: true,
+                    keep_color: true,
+                    inline: machine_configuration[:shell_inline_provisioning]
+            end
+
+            if (machine_configuration.key?(:shell_inline_always))
+
+                # We are using a trigger here as to get cross-platform compatible
+                # SSH agent forwarding. This is a workaround for a bug in Vagrant.
+                #
+                # @see https://github.com/hashicorp/vagrant/issues/12062
+                #
+                machine.trigger.after :provisioner_run, type: :hook do |trigger|
+                    trigger.run = {
+                        inline: "vagrant ssh #{machine_configuration[:name]} -- '#{machine_configuration[:shell_inline_always]}'"
+                    }
+                end
+            end
+
+            machine.vm.provider 'virtualbox' do |virtualbox|
+
+                virtualbox.name = machine_configuration[:name]
+                virtualbox.gui = false
+
+                # See https://www.virtualbox.org/manual/topics/vboxmanage.html#vboxmanage-modifyvm
+                virtualbox.customize [
+                    'modifyvm', :id,
+                    '--cpus', machine_configuration[:cpus],
+                    '--memory', machine_configuration[:memory],
+
+                    # Capping the CPU cripples the VirtualBox performance.
+                    '--cpuexecutioncap', 100,
+
+                    # The host's resolver answers the guests' DNS queries.
+                    '--natdnsproxy1', 'on',
+                    '--natdnshostresolver1', 'on',
+                ]
+            end
+        end
+    end
+end

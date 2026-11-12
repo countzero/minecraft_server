@@ -1,0 +1,8 @@
+- name: Install the common packages.
+  ansible.builtin.apt:
+    name:
+      - lm-sensors
+      - smartmontools
+    state: present
+  tags:
+    - common
