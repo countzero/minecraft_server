@@ -1,0 +1,89 @@
+# Hardware
+
+Read when choosing settings that depend on the machine, or when replacing it.
+
+## Why This Machine
+
+The alternative was the QNAP TBS-464 NAS, whose Celeron N5105 is about 70%
+faster per core. The ZBOX won because it is dedicated and portable: it can be
+carried to another home without taking the NAS and its data along, and game
+load never slows the NAS. If the ZBOX proves too slow, an N100 or N150 mini PC
+is the upgrade path, which is why names, roles and host names in this
+repository say `minecraft`, never the hardware.
+
+## Specifications
+
+| Part    | Value                                                                   | Source |
+| ------- | ----------------------------------------------------------------------- | ------ |
+| Model   | Zotac ZBOX CI540 nano (`ZBOX-CI540NANO-BE`), fanless, 127 × 127 × 45 mm | [1]    |
+| CPU     | Intel Core i5-4210Y, Haswell, 2 cores / 4 threads, 1.5-1.9 GHz, 11.5 W  | [2]    |
+| ISA     | SSE4.2, AVX2                                                            | [2]    |
+| RAM     | Kingston HyperX Impact HX316LS9IB/8, 8 GB DDR3L-1600, the only slot     | [1]    |
+| Disk    | Samsung 850 EVO 120 GB (MZ-75E120B/EU), SATA, rated 75 TBW / 5 years    | [3]    |
+| LAN     | Realtek RTL8111/8168, driver `r8169`, one Gigabit port                  | [4]    |
+| Wi-Fi   | Intel Dual Band Wireless-AC 3160, driver `iwlwifi`, Bluetooth 4.0       | [4]    |
+| USB     | 4 × USB 3.0, 2 × USB 2.0                                                | [1]    |
+| Power   | 19 V / 40 W adapter; about 8 W idle, 23-24 W at full load               | [1][5] |
+| BIOS    | B213P104, 2014-09-11; UEFI by default                                   | [4][6] |
+| Sensors | `coretemp`: package and both cores, high and critical at 100 °C         | [4]    |
+
+## Performance
+
+| Benchmark (PassMark [8]) | i5-4210Y | Celeron N5105 | N100  |
+| ------------------------ | -------- | ------------- | ----- |
+| Single thread            | 878      | 1,492         | 1,879 |
+| CPU Mark (all cores)     | 1,532    | 3,987         | 5,305 |
+
+Minecraft's main loop runs on one core, so the single-thread row decides.
+No TPS or MSPT measurement for this CPU was found anywhere; *Measurements* holds
+the first one.
+
+## Known Limits
+
+- **Heat:** 96 °C in a CPU-only Prime95 run at 21 °C room temperature, no
+  throttling detected. With the GPU also loaded, clocks fell to 0.6-1.0 GHz. A
+  server without a display doesn't load the GPU. [5]
+- **Thermal pad:** press samples shipped with the protective film still on the
+  pad and idled near 80 °C; Zotac said only preproduction units were affected. [7]
+- **Firmware:** the newest BIOS found is from 2014. Intel ended servicing for the
+  CPU on 2021-06-30, so new CPU flaws get no microcode fix. [2]
+- **Disk:** launched 2014, out of warranty. Treat it as disposable.
+
+## SSD Health
+
+Recorded by `docs/plans/box_setup.md` before the server runs.
+
+| Attribute               | Value |
+| ----------------------- | ----- |
+| 177 Wear_Leveling_Count | -     |
+| 241 Total_LBAs_Written  | -     |
+| Long self-test          | -     |
+
+## Measurements
+
+Recorded by `docs/plans/box_setup.md` with two players online.
+
+| Measurement                            | Value |
+| -------------------------------------- | ----- |
+| Chunky, 1,500-block radius: duration   | -     |
+| MSPT, two players exploring            | -     |
+| CPU package temperature, pregeneration | -     |
+| CPU package temperature, play          | -     |
+
+## Sources
+
+1. Zotac CI540 nano product page (archived):
+   https://web.archive.org/web/20230717010412/https://www.zotac.com/us/product/mini_pcs/ci540-nano
+2. Intel ARK, Core i5-4210Y:
+   https://www.intel.com/content/www/us/en/products/sku/76611/intel-core-i54210y-processor-3m-cache-up-to-1-90-ghz/specifications.html
+3. Samsung 850 EVO data sheet:
+   https://download.semiconductor.samsung.com/resources/data-sheet/Samsung_SSD_850_EVO_Data_Sheet_Rev_3_1.pdf
+4. Debian 13 hardware probe of a CI540 nano: https://linux-hardware.org/?probe=0627aaec47
+5. SilentPCReview, CI540 nano power and thermals (archived):
+   https://web.archive.org/web/2015/http://www.silentpcreview.com/article1417-page4.html
+6. Zotac FAQ, C series UEFI install: https://www.zotac.com/faq/ci320-non-uefi-os-installation
+7. TechPowerUp, CI540 nano thermal pad:
+   https://www.techpowerup.com/202349/zotac-zbox-ci540-nano-production-flaw-unearthed
+8. PassMark: https://www.cpubenchmark.net/cpu.php?cpu=Intel+Core+i5-4210Y+%40+1.50GHz,
+   https://www.cpubenchmark.net/cpu.php?cpu=Intel+Celeron+N5105+%40+2.00GHz,
+   https://www.cpubenchmark.net/cpu.php?cpu=Intel+N100&id=5157

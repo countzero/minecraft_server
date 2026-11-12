@@ -1,0 +1,19 @@
+# OpenCode tooling defect creates a 'nul' file on Windows.
+# TODO: Remove when https://github.com/anomalyco/opencode/issues/11403 is fixed.
+nul
+
+# Scratch directory for agent-generated artifacts. See AGENTS.md "Scratch Files".
+.tmp/
+
+# Data that must never be committed: backups pulled off the box, SMART output,
+# installer images. See AGENTS.md "Data Safety".
+.local/
+
+# Vagrant's machine state for the practice environment.
+infrastructure/.vagrant/
+
+# Ansible's run log, written next to ansible.cfg.
+infrastructure/provisioning/ansible.log
+
+# Sublime Text workspace state; the project file is tracked.
+*.sublime-workspace
