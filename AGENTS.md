@@ -61,9 +61,12 @@ names and addresses are fixed.
 
 - Every image, Paper build and plugin is pinned in the `minecraft` role, never
   `latest`; read the release notes before moving a pin.
-- Only TCP 25565 is published. There is no whitelist and no op: the server is
-  reachable on the local network only, and administration runs through
-  `docker exec <container> rcon-cli`.
+- The server shares the host's network and answers on TCP 25565 (Java) and on
+  TCP and UDP 19132 (Bedrock, through Geyser); RCON on 25575 stays on loopback
+  (`rcon_guard.nft` in the `minecraft` role). Opening another port is the user's
+  decision.
+- There is no whitelist and no op: the server is reachable on the local network
+  only, and administration runs through `docker exec <container> rcon-cli`.
 
 ## Privacy
 

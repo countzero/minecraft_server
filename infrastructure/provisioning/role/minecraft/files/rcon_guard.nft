@@ -1,0 +1,17 @@
+#!/usr/sbin/nft -f
+#
+# The server shares the host's network, so RCON on TCP 25575 would answer on
+# every interface; only the backup container and rcon-cli on the box need it.
+#
+# Declaring and deleting the table first makes a reload replace it in place,
+# without touching the rules Docker keeps in its own tables.
+#
+table inet minecraft_server
+delete table inet minecraft_server
+
+table inet minecraft_server {
+    chain input {
+        type filter hook input priority filter; policy accept;
+        iifname != "lo" tcp dport 25575 drop
+    }
+}

@@ -68,22 +68,22 @@ config, the nftables rule), the Bedrock rows of `docs/operations.md`, and
 
 ## Steps
 
-- [ ] Add Geyser and Floodgate with their pins; move both containers to host
+- [x] Add Geyser and Floodgate with their pins; move both containers to host
       networking with the backup on `RCON_HOST: localhost`; run the role on the
       practice VM and check the log for NetherNet starting without a
       `libcrypto` error.
-- [ ] Set `auth-type: floodgate` in Geyser's config through the role, keeping
+- [x] Set `auth-type: floodgate` in Geyser's config through the role, keeping
       the server key across restarts.
-- [ ] Add the nftables rule; from Windows, TCP 25565 and 19132 answer and
+- [x] Add the nftables rule; from Windows, TCP 25565 and 19132 answer and
       25575 does not.
-- [ ] A Java player still joins at `minecraft-server-local.home.arpa`; backups
+- [x] A Java player still joins at `minecraft-server-local.home.arpa`; backups
       still run.
-- [ ] **Stop for the user**: a Bedrock client joins from a phone, through the
+- [x] **Stop for the user**: a Bedrock client joins from a phone, through the
       practice VM's bridged adapter on the home network.
 - [ ] Measure the server's memory and MSPT with one Java and one Bedrock player
       online at the same time. Measured so far on the VM, one player at a
       time: Java alone 2.9 ms average MSPT; Bedrock alone 7 to 8 ms and 3.5 GB.
-- [ ] Update `AGENTS.md` → *Server* and `docs/operations.md` (joining from
+- [x] Update `AGENTS.md` → *Server* and `docs/operations.md` (joining from
       Bedrock, the trust prompt, moving the Geyser pin).
 - [ ] Delete this plan once the measurement is in `docs/operations.md`.
 

@@ -1,3 +1,5 @@
 - ansible.builtin.import_tasks: deploy_server.yml
+- ansible.builtin.import_tasks: configure_geyser.yml
+- ansible.builtin.import_tasks: guard_rcon.yml
 - ansible.builtin.import_tasks: install_lan_announcement.yml
 - ansible.builtin.import_tasks: install_avahi.yml

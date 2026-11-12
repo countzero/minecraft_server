@@ -5,18 +5,40 @@ server, or helping a player join.
 
 ## Joining
 
+Java players, on port 25565:
+
 | Address                            | Where it works                                         |
 | ---------------------------------- | ------------------------------------------------------ |
 | *LAN* list                         | Every network: the box announces itself                |
 | `minecraft.local`                  | Every network except guest Wi-Fi that blocks multicast |
 | `minecraft.home.arpa`              | At home only, through a hosts-file line on each PC     |
 | `minecraft-server-local.home.arpa` | The practice VM, through a hosts-file line on Windows  |
+| `minecraft-server-local.local`     | The practice VM, from the home network                 |
 
 At home, each PC gets `192.168.178.x minecraft.home.arpa` in
 `C:\Windows\System32\drivers\etc\hosts`, with the address the FRITZ!Box always
 gives the box; a FRITZ!Box cannot serve `home.arpa` names itself. Away from
 home the line points at the wrong network, so players use the *LAN* list or
 `minecraft.local` there.
+
+Bedrock players on a phone or tablet: *Play* → *Servers* → *Add Server*, the
+box's address on the current network, port 19132. The first join asks once
+whether to trust the server. The key it trusts is
+`data/plugins/Geyser-Spigot/nethernet/identity.pem`, which survives restarts
+and is part of every backup; a new key asks every Bedrock player again. A Bedrock player needs a Microsoft account, a child account needs
+multiplayer allowed, and the name appears with Floodgate's `.` prefix. Bedrock
+servers do not show under *LAN Games* yet (GeyserMC/Geyser issue #6853), and
+consoles cannot add a server at all.
+
+## Bedrock Updates
+
+Bedrock clients update themselves, and Geyser supports a range of Bedrock
+versions (https://geysermc.org/wiki/geyser/supported-versions/). A client newer
+than that range sees "Outdated client" until the Geyser pin in `compose.yaml`
+moves to a build that supports it; expect that after every Bedrock release,
+roughly monthly. The pin is a Modrinth version ID
+(https://modrinth.com/plugin/geyser/versions); Floodgate moves only when its
+release notes ask for it.
 
 ## Why It Looks Like This
 
@@ -38,16 +60,31 @@ home the line points at the wrong network, so players use the *LAN* list or
 - **The announcement runs on the host**: the client takes the server's address
   from the packet's sender, which inside Docker's bridge network would be the
   container's ([Server List Ping](https://minecraft.wiki/w/Java_Edition_protocol/Server_List_Ping)).
+- **Geyser and Floodgate as Paper plugins**, so Bedrock players share the Java
+  world, one simulation runs on the weak CPU, and the backups cover both.
+  Rejected: a separate Bedrock Dedicated Server, a second simulation below
+  Mojang's CPU minimum with its own world, one accepted client version and no
+  RCON.
+- **Host networking for both containers**: Bedrock clients connect over
+  NetherNet since 26.60, and Geyser tells them which addresses to use, which in
+  Docker's bridge network would be the container's
+  ([Geyser](https://geysermc.org/blog/preparing-for-nethernet)). With the server
+  on every interface, `rcon_guard.nft` drops RCON from anywhere but loopback; it
+  has a unit of its own because Debian's `nftables.service` flushes the whole
+  ruleset, Docker's included.
 
 ## Where Things Live
 
-| Path or unit                         | What it holds                                                |
-| ------------------------------------ | ------------------------------------------------------------ |
-| `/srv/minecraft_server/compose.yaml` | The server and its backups, deployed by the `minecraft` role |
-| `/srv/minecraft_server/data`         | The world, the server's settings and its plugins             |
-| `/srv/minecraft_server/backups`      | One `world-<date>-<time>.tar.gz` per backup                  |
-| `announce_lan_server.service`        | Sends the *LAN* list announcement every 1.5 s                |
-| `avahi-daemon.service`               | Answers for `<hostname>.local`                               |
+| Path or unit                            | What it holds                                                |
+| --------------------------------------- | ------------------------------------------------------------ |
+| `/srv/minecraft_server/compose.yaml`    | The server and its backups, deployed by the `minecraft` role |
+| `/srv/minecraft_server/data`            | The world, the server's settings and its plugins             |
+| `/srv/minecraft_server/backups`         | One `world-<date>-<time>.tar.gz` per backup                  |
+| `/srv/minecraft_server/rcon_guard.nft`  | The nftables rule that keeps RCON on loopback                |
+| `data/plugins/Geyser-Spigot/config.yml` | Geyser's config; the role sets only `auth-type: floodgate`   |
+| `announce_lan_server.service`           | Sends the *LAN* list announcement every 1.5 s                |
+| `avahi-daemon.service`                  | Answers for `<hostname>.local`                               |
+| `rcon_guard.service`                    | Loads `rcon_guard.nft` at boot                               |
 
 Every setting lives in `infrastructure/provisioning/role/minecraft/`; a change
 made by hand on the box is overwritten by the next production run. Commands below

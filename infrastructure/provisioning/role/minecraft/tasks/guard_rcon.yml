@@ -1,0 +1,41 @@
+- name: Install the nftables package.
+  ansible.builtin.apt:
+    name: nftables
+    state: present
+  tags:
+    - minecraft
+
+- name: Copy the RCON rule to '/srv/minecraft_server/rcon_guard.nft'.
+  ansible.builtin.copy:
+    src: rcon_guard.nft
+    dest: /srv/minecraft_server/rcon_guard.nft
+    owner: root
+    group: root
+    mode: '0644'
+  notify:
+    - Reload the RCON rule.
+  tags:
+    - minecraft
+
+# A unit of its own, not nftables.service, whose /etc/nftables.conf starts with
+# 'flush ruleset' and would wipe Docker's rules.
+- name: Copy the RCON rule's unit to '/etc/systemd/system/rcon_guard.service'.
+  ansible.builtin.copy:
+    src: rcon_guard.service
+    dest: /etc/systemd/system/rcon_guard.service
+    owner: root
+    group: root
+    mode: '0644'
+  notify:
+    - Reload the RCON rule.
+  tags:
+    - minecraft
+
+- name: Load the RCON rule at every boot.
+  ansible.builtin.systemd_service:
+    name: rcon_guard.service
+    daemon_reload: true
+    enabled: true
+    state: started
+  tags:
+    - minecraft

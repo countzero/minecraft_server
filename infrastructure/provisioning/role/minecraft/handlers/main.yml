@@ -3,3 +3,18 @@
     name: announce_lan_server.service
     daemon_reload: true
     state: restarted
+
+- name: Reload the RCON rule.
+  ansible.builtin.systemd_service:
+    name: rcon_guard.service
+    daemon_reload: true
+    state: restarted
+
+- name: Restart the server.
+  community.docker.docker_compose_v2:
+    project_src: /srv/minecraft_server
+    services:
+      - minecraft
+    state: restarted
+    wait: true
+    wait_timeout: 600

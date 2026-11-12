@@ -7,7 +7,16 @@
 # @see https://github.com/itzg/docker-minecraft-server/releases
 # @see https://fill.papermc.io/v3/projects/paper/versions/26.3/builds
 # @see https://modrinth.com/plugin/chunky/versions
+# @see https://modrinth.com/plugin/geyser/versions
+# @see https://download.geysermc.org/v2/projects/floodgate
 # @see https://github.com/itzg/docker-mc-backup/releases
+#
+# Both containers share the host's network: Geyser tells Bedrock clients the
+# addresses to reach it on, which inside Docker's bridge network would be the
+# container's, and the box's own address changes with every home it visits.
+# The server therefore listens on TCP 25565 and on TCP and UDP 19132 directly;
+# RCON on 25575 is kept to loopback by rcon_guard.nft beside this file, and the
+# backup reaches it on localhost.
 #
 name: minecraft_server
 
@@ -16,8 +25,7 @@ services:
   minecraft:
     image: itzg/minecraft-server:2026.11.0-java25
     restart: unless-stopped
-    ports:
-      - "25565:25565"
+    network_mode: host
     environment:
       EULA: "TRUE"
       TYPE: PAPER
@@ -30,7 +38,13 @@ services:
       # inventories would no longer match.
       ONLINE_MODE: "TRUE"
       MOTD: A portable Minecraft server
-      MODRINTH_PROJECTS: chunky:1.5.66
+      # Geyser publishes every build as beta, which itzg skips unless the pin
+      # is a version ID.
+      MODRINTH_PROJECTS: |
+        chunky:1.5.66
+        geyser:5K5vV97G
+      # Modrinth has no Paper build of Floodgate.
+      PLUGINS: https://download.geysermc.org/v2/projects/floodgate/versions/2.2.5/builds/141/downloads/spigot
     tty: true
     stdin_open: true
     # Docker's default of 10 s can cut off the world save.
@@ -41,11 +55,12 @@ services:
   backup:
     image: itzg/mc-backup:2026.11.0
     restart: unless-stopped
+    network_mode: host
     depends_on:
       minecraft:
         condition: service_healthy
     environment:
-      RCON_HOST: minecraft
+      RCON_HOST: localhost
       INITIAL_DELAY: "0"
       # The default of 24 h would never fire during a play session.
       BACKUP_INTERVAL: 2h

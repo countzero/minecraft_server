@@ -1,0 +1,12 @@
+[Unit]
+Description=Keep the Minecraft server's RCON port to loopback
+Before=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft --file /srv/minecraft_server/rcon_guard.nft
+ExecStop=/usr/sbin/nft delete table inet minecraft_server
+
+[Install]
+WantedBy=multi-user.target

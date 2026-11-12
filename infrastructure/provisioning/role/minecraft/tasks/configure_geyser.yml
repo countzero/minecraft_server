@@ -1,0 +1,22 @@
+# Geyser writes its config on the server's first start, so the role edits it
+# afterwards instead of shipping a copy that would go stale with every Geyser pin.
+- name: Wait for Geyser to write its config.
+  ansible.builtin.wait_for:
+    path: /srv/minecraft_server/data/plugins/Geyser-Spigot/config.yml
+    timeout: 600
+  tags:
+    - minecraft
+
+# Floodgate lets a Bedrock player join with a Microsoft account alone, while
+# the server stays in online mode for Java players.
+- name: Let Bedrock players log in through Floodgate.
+  ansible.builtin.lineinfile:
+    path: /srv/minecraft_server/data/plugins/Geyser-Spigot/config.yml
+    regexp: '^  auth-type:'
+    line: '  auth-type: floodgate'
+    owner: '1000'
+    group: '1000'
+  notify:
+    - Restart the server.
+  tags:
+    - minecraft
