@@ -82,22 +82,25 @@ announcement script and its unit), its line in `playbook/site.yml`, and
 The target VM runs the `docker` role (`docs/practice_environment.md`), so the
 steps start now.
 
-- [ ] Write `files/compose.yaml` and the tasks that create the folders, deploy
+- [x] Write `files/compose.yaml` and the tasks that create the folders, deploy
       it and start it; run the role on `minecraft-server-local`.
-- [ ] **Stop for the user**: add `10.0.0.60 minecraft-server-local.home.arpa` to
-      the Windows hosts file (needs admin rights); then join from Windows at
+- [x] **Stop for the user**: add `10.0.0.60 minecraft-server-local.home.arpa` to
+      the Windows hosts file (needs admin rights).
+- [ ] **Stop for the user**: join from Windows at
       `minecraft-server-local.home.arpa`.
-- [ ] Check that a backup appears in `/srv/minecraft_server/backups` and that
+- [x] Check that a backup appears in `/srv/minecraft_server/backups` and that
       `restore-tar-backup` brings an emptied `data` folder back.
-- [ ] `sudo poweroff` the VM with a player online: the log shows the save
-      finishing before the container stops.
-- [ ] Write the announcement script, its unit and the `avahi-daemon` task; check
+- [x] `sudo systemctl poweroff` the VM: the log shows the save finishing before
+      the container stops, and the server is back after the next boot. With a
+      player online it is a portability check in `box_setup.md`.
+- [x] Write the announcement script, its unit and the `avahi-daemon` task; check
       on the VM that the service runs and sends (the *LAN* list itself is a box
       test, see *Risks*).
-- [ ] Run the role twice; the second run reports no change.
-- [ ] Write `docs/operations.md` (start, stop, pregenerate with Chunky, back up,
+- [x] Run the role twice; the second run reports no change.
+- [x] Write `docs/operations.md` (start, stop, pregenerate with Chunky, back up,
       pull backups to `.local/backups/`, restore, the three addresses) and add
-      its row to `AGENTS.md` → *Reference*; delete this plan.
+      its row to `AGENTS.md` → *Reference*.
+- [ ] Delete this plan once the join works.
 
 ## Risks
 

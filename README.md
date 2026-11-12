@@ -14,6 +14,6 @@ two players. It travels: plug it into power and a network, switch it on, and joi
 
 ## Status
 
-The work is planned, not built. Each plan under `docs/plans/` carries its goal,
-decisions, steps and the files it owns; `AGENTS.md` holds the rules every
-session follows.
+The server runs on a practice VM (`docs/practice_environment.md`); setting up
+the box itself is the plan in `docs/plans/`. `docs/operations.md` covers the
+running server, and `AGENTS.md` holds the rules every session follows.

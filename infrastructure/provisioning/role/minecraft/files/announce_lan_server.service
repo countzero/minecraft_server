@@ -1,0 +1,13 @@
+[Unit]
+Description=Announce the Minecraft server to the LAN list of local clients
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+ExecStart=/usr/local/bin/announce_lan_server.sh
+Restart=always
+RestartSec=5
+DynamicUser=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -121,5 +121,6 @@ opening line.
 | ------------------------------ | --------------------------------------------------------------------------------------------------------- |
 | `docs/documentation.md`        | Read before adding or moving a paragraph in `AGENTS.md`, `docs/`, a skill or a README                     |
 | `docs/hardware.md`             | Read when choosing settings that depend on the machine, or when replacing it                              |
+| `docs/operations.md`           | Read when starting, stopping, backing up, restoring or administering the server, or helping a player join |
 | `docs/practice_environment.md` | Read when starting, using or rebuilding the practice VMs, or running a role against them                  |
 | `docs/version_control.md`      | Read when writing a commit message or a changelog entry, or cutting a release                             |

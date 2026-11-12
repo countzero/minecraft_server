@@ -1,0 +1,16 @@
+# Answers for '<hostname>.local' on every network the box joins. No service
+# file: the Minecraft client does not browse DNS-SD.
+- name: Install the avahi-daemon package.
+  ansible.builtin.apt:
+    name: avahi-daemon
+    state: present
+  tags:
+    - minecraft
+
+- name: Start avahi-daemon at every boot.
+  ansible.builtin.systemd_service:
+    name: avahi-daemon.service
+    enabled: true
+    state: started
+  tags:
+    - minecraft

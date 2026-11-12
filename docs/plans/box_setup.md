@@ -74,8 +74,7 @@ measured rather than estimated.
 `infrastructure/provisioning/inventory/production/`, the box entry in
 `infrastructure/provisioning/ssh.config`, `infrastructure/provisioning/role/network/`
 and its line in `playbook/site.yml`, the measurement tables in
-`docs/hardware.md`, and the box's sections of `docs/operations.md` once
-`paper_server.md` has written it.
+`docs/hardware.md`, and the box's sections of `docs/operations.md`.
 
 ## Steps
 
@@ -97,7 +96,7 @@ The first five run now, beside the other plans; the rest wait for their roles.
 - [ ] Apply the production playbook with `common` and `docker`.
 - [ ] Write the `network` role with the automatic undo; apply it over the cable;
       prove the undo by applying a deliberately broken setting.
-- [ ] Apply the `minecraft` role once `paper_server.md` passes on the VM.
+- [ ] Apply the `minecraft` role (tested on the practice VM, `docs/operations.md`).
 - [ ] Pregenerate a 1,500-block radius with Chunky; two players explore; record
       the duration, MSPT and CPU package temperatures in `docs/hardware.md`.
       Goes on only with MSPT below 50 and no thermal throttling.
