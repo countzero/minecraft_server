@@ -61,12 +61,14 @@ Recorded by `docs/plans/box_setup.md` before the server runs.
 
 ## Measurements
 
-Recorded by `docs/plans/box_setup.md` with two players online.
+Recorded by `docs/plans/box_setup.md` with one Java and one Bedrock player
+online.
 
 | Measurement                            | Value |
 | -------------------------------------- | ----- |
 | Chunky, 1,500-block radius: duration   | -     |
 | MSPT, two players exploring            | -     |
+| Server memory, two players exploring   | -     |
 | CPU package temperature, pregeneration | -     |
 | CPU package temperature, play          | -     |
 

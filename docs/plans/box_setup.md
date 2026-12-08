@@ -97,9 +97,10 @@ The first five run now, beside the other plans; the rest wait for their roles.
 - [ ] Write the `network` role with the automatic undo; apply it over the cable;
       prove the undo by applying a deliberately broken setting.
 - [ ] Apply the `minecraft` role (tested on the practice VM, `docs/operations.md`).
-- [ ] Pregenerate a 1,500-block radius with Chunky; two players explore; record
-      the duration, MSPT and CPU package temperatures in `docs/hardware.md`.
-      Goes on only with MSPT below 50 and no thermal throttling.
+- [ ] Pregenerate a 1,500-block radius with Chunky; one Java and one Bedrock
+      player explore; record the duration, MSPT, the server's memory and CPU
+      package temperatures in `docs/hardware.md`. Goes on only with MSPT below
+      50 and no thermal throttling.
 - [ ] Run the portability checks below; write the results and the procedure for
       moving the box into `docs/operations.md`; delete this plan.
 
@@ -113,6 +114,7 @@ Portability checks:
   listed under *LAN*.
 - WHEN a Windows PC joins at `minecraft.local`, THEN it connects.
 - WHEN a home PC joins at `minecraft.home.arpa`, THEN it connects.
+- WHEN a phone adds `minecraft.local` with port 19132, THEN it connects.
 - WHEN the cable is pulled while a known Wi-Fi is in range, THEN the server is
   reachable again over Wi-Fi within a minute.
 - WHEN the box boots with the router's internet unplugged, THEN the server
@@ -125,7 +127,11 @@ Portability checks:
   the undo fails.
 - The CPU reached 96 °C in a CPU-only stress test in a 2014 review, so Chunky may
   throttle; MSPT decides, temperatures are recorded.
-- Windows can disable mDNS on networks of the *Public* profile.
+- Windows can disable mDNS on networks of the *Public* profile; whether phones
+  resolve `minecraft.local` is untested (iOS likely, Android unknown).
+- Geyser's cost is unpublished. On the practice VM, which measures the host
+  rather than the box, Bedrock alone took 7 to 8 ms MSPT and 3.5 GB against
+  2.9 ms for Java alone; on the box it competes with a 4 GB heap in 8 GB.
 - The 850 EVO is from 2014: backups count only off the box.
 - `minecraft.home.arpa` resolves only at home, so production runs elsewhere use
   the box's current address with `--extra-vars ansible_host=…`.
