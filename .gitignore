@@ -12,6 +12,10 @@ nul
 # Vagrant's machine state for the practice environment.
 infrastructure/.vagrant/
 
+# The base box's build directory and Packer's download cache.
+infrastructure/box/output/
+infrastructure/box/packer_cache/
+
 # Ansible's run log, written next to ansible.cfg.
 infrastructure/provisioning/ansible.log
 

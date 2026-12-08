@@ -85,9 +85,9 @@ the box; the inventory is the only switch.
 
 ## Steps
 
-- [ ] Write the box recipe and `build_box.ps1`; build the box into
+- [x] Write the box recipe and `build_box.ps1`; build the box into
       `.local/boxes/`.
-- [ ] Boot the box once and check: `eth0` gets an address by DHCP, the disk is
+- [x] Boot the box once and check: `eth0` gets an address by DHCP, the disk is
       `/dev/vda`, `debconf-show grub-pc` names an install device, `python3` and
       `python3-apt` are installed, and the image has no SSH host keys.
 - [ ] Write `qemu_host.rb`, `prepare_qemu_network.ps1`, `guest.sh`, and rewrite
