@@ -129,13 +129,13 @@ differs from the box where a VM must:
   first boot.
 
 `.\infrastructure\box\build_box.ps1` builds it into `.local/boxes/` with its
-SHA-256. A new build gets the date in its name, because Vagrant never replaces a
-box it already has under that name; `machines.rb` then takes the new name,
-checksum and release URL. The box is published as described in
-`docs/version_control.md` → *Base Box Releases*. Until the release exists,
-`vagrant box add --name <name> --checksum-type sha256 --checksum <hash> <file>`
-adds the local build, as Vagrant refuses the list of URLs while one of them is
-missing.
+SHA-256 in a few minutes, and `vagrant up` takes it from there. A new build
+gets the date in its name, because Vagrant never replaces a box it already has
+under that name; `machines.rb` then takes the new name and checksum. Each build
+`machines.rb` names is kept as a release of the private repository
+(`docs/version_control.md` → *Base Box Releases*), from which
+`gh release download box-debian-13-amd64-<date> --dir .local/boxes` restores it
+on another PC instead of a new build.
 
 ## Limits
 

@@ -44,14 +44,11 @@ PROVISIONING_SHARE = {
     :credential_path => File.join(TOOL_DIRECTORY, 'provisioning_share_credentials').tr('/', '\\'),
 }
 
-# Built by box/build_box.ps1 and published as a release asset
-# (docs/version_control.md → Base Box Releases); a local build is tried first.
+# Built by box/build_box.ps1 into .local/boxes/ (docs/practice_environment.md
+# → Base Box).
 BOX = 'minecraft-server-debian-13-amd64-2026-12-08'
 BOX_CHECKSUM = 'f6304271cfb8c38822e2198e39aa2dede1c444b2e5c47d15a14d00902471c685'
-BOX_URLS = [
-    File.expand_path("../../.local/boxes/#{BOX}.box", __dir__),
-    "https://github.com/countzero/minecraft_server/releases/download/box-debian-13-amd64-2026-12-08/#{BOX}.box",
-]
+BOX_URL = File.expand_path("../../.local/boxes/#{BOX}.box", __dir__)
 
 # Every VM gets a TAP adapter of its own, as QEMU on Windows has no host-only
 # network. The host holds the VM's address plus 100 as its end of the link

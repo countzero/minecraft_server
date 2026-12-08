@@ -119,6 +119,31 @@ gh release create vX.Y.Z --target (git rev-parse origin/main) --title vX.Y.Z --n
 | The changelog anchor lands on the heading      | Open the body's changelog link                                                             |
 | The compare link spans the intended commits    | `gh api repos/countzero/minecraft_server/compare/vA...vB --jq '.commits[].commit.message'` |
 
+## Base Box Releases
+
+The practice VMs' base box (`docs/practice_environment.md` → *Base Box*) is
+kept as a release of its own, apart from the server's versions. The
+repository is private, so the release is a copy for its maintainer, not a
+download Vagrant can reach:
+
+- **Tag** `box-debian-13-amd64-<date>` on the commit whose recipe built the box,
+  the date being the one in the box's file name; **title**
+  `Base box debian-13-amd64 <date>`.
+- **One asset**, the `.box` file from `.local/boxes/`; the body names its
+  SHA-256, which GitHub's own digest of the asset must match.
+- **`--latest=false`**, so `/releases/latest` keeps serving the server's
+  release.
+- **Order**: build, test the box on the practice VMs, push the recipe and the
+  `machines.rb` change that names the box, then publish.
+
+```powershell
+gh release create box-debian-13-amd64-<date> --target (git rev-parse <recipe commit>) --title 'Base box debian-13-amd64 <date>' --notes-file $notes --latest=false .local/boxes/minecraft-server-debian-13-amd64-<date>.box
+gh release view box-debian-13-amd64-<date> --json assets --jq '.assets[].digest'
+```
+
+A box release is not listed in `CHANGELOG.md`; the commit that moves
+`machines.rb` to a new box is, under *Changed*.
+
 ## Editing a published release
 
 The body stays editable, the tag does not: `gh release edit vX.Y.Z --notes-file
