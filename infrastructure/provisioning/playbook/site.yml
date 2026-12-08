@@ -15,3 +15,9 @@
     - common
     - docker
     - minecraft
+
+# Hands the network of the machines that travel to NetworkManager: the box.
+- hosts: portable-machines
+  become: true
+  roles:
+    - network

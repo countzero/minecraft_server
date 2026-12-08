@@ -141,8 +141,11 @@ on another PC instead of a new build.
 
 The VMs cannot stand in for the box everywhere:
 
-- `guest.sh` configures the VMs' network through ifupdown, so the `network`
-  role is tested on the box only.
+- The `network` role's play is for the box only. A trial on the target, with a
+  playbook of its own that applies the role there, hands `eth0` to
+  NetworkManager while the TAP card, listed in `/etc/network/interfaces.d/`,
+  stays with ifupdown; it leaves the target unlike the box, which a rebuild
+  undoes.
 - Nothing on the home network reaches the VMs: the *LAN* list, `.local` names
   and phones are tests of the box.
 - SMART, sensors, temperatures and MSPT describe the host, not the box.

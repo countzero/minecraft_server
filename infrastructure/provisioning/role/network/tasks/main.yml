@@ -1,0 +1,176 @@
+# The box prefers the cable and falls back to a Wi-Fi network saved by hand with
+# nmcli: NetworkManager gives Ethernet a lower route metric than Wi-Fi. Every
+# change to the network or to SSH can cut the playbook off from the box, so it
+# runs behind an undo that restores the old files and reboots unless the
+# playbook reconnects within five minutes (docs/plans/box_setup.md).
+
+- name: Install NetworkManager.
+  ansible.builtin.apt:
+    name: network-manager
+    state: present
+  tags:
+    - network
+
+- name: Find the login user's home folder.
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ ansible_env.SUDO_USER }}"
+  tags:
+    - network
+
+- name: Find the login user's authorized keys.
+  ansible.builtin.stat:
+    path: "{{ getent_passwd[ansible_env.SUDO_USER][4] }}/.ssh/authorized_keys"
+  register: network_authorized_keys
+  tags:
+    - network
+
+- name: Refuse key-only SSH while the login user has no authorized key.
+  ansible.builtin.assert:
+    that:
+      - network_authorized_keys.stat.exists
+      - network_authorized_keys.stat.size > 0
+    fail_msg: "{{ ansible_env.SUDO_USER }} has no authorized key; key-only SSH would lock everyone out."
+  tags:
+    - network
+
+# NetworkManager ignores the interfaces listed in /etc/network/interfaces, so
+# only the loopback stays there.
+- name: Find whether /etc/network/interfaces still lists interfaces.
+  ansible.builtin.copy:
+    src: interfaces
+    dest: /etc/network/interfaces
+  check_mode: true
+  register: network_interfaces
+  tags:
+    - network
+
+- name: Find whether SSH still accepts passwords.
+  ansible.builtin.copy:
+    src: 10-key_only.conf
+    dest: /etc/ssh/sshd_config.d/10-key_only.conf
+  check_mode: true
+  register: network_ssh
+  tags:
+    - network
+
+- name: Change the network and SSH behind the automatic undo.
+  when: network_interfaces.changed or network_ssh.changed
+  tags:
+    - network
+  block:
+
+    - name: Create the undo's backup folder.
+      ansible.builtin.file:
+        path: /var/backups/network_undo
+        state: directory
+        owner: root
+        group: root
+        mode: '0700'
+
+    - name: Back up /etc/network/interfaces.
+      ansible.builtin.copy:
+        src: /etc/network/interfaces
+        dest: /var/backups/network_undo/interfaces
+        remote_src: true
+        mode: '0600'
+
+    - name: Find the SSH drop-in the undo restores.
+      ansible.builtin.stat:
+        path: /etc/ssh/sshd_config.d/10-key_only.conf
+      register: network_ssh_drop_in
+
+    - name: Back up the SSH drop-in.
+      ansible.builtin.copy:
+        src: /etc/ssh/sshd_config.d/10-key_only.conf
+        dest: /var/backups/network_undo/10-key_only.conf
+        remote_src: true
+        mode: '0600'
+      when: network_ssh_drop_in.stat.exists
+
+    - name: Forget an SSH drop-in of an earlier backup.
+      ansible.builtin.file:
+        path: /var/backups/network_undo/10-key_only.conf
+        state: absent
+      when: not network_ssh_drop_in.stat.exists
+
+    - name: Copy the undo to '/usr/local/sbin/network_undo'.
+      ansible.builtin.copy:
+        src: network_undo.sh
+        dest: /usr/local/sbin/network_undo
+        owner: root
+        group: root
+        mode: '0755'
+
+    # A timer fires up to AccuracySec late, one minute by default.
+    - name: Schedule the undo in five minutes.
+      ansible.builtin.shell: |
+        systemctl stop network-undo.timer 2> /dev/null || true
+        systemctl reset-failed network-undo.service 2> /dev/null || true
+        systemd-run --on-active=5min --timer-property=AccuracySec=1s --unit=network-undo /usr/local/sbin/network_undo
+
+    - name: Turn SSH to key-only.
+      ansible.builtin.copy:
+        src: 10-key_only.conf
+        dest: /etc/ssh/sshd_config.d/10-key_only.conf
+        owner: root
+        group: root
+        mode: '0644'
+      register: network_ssh_changed
+
+    - name: Test the SSH configuration.
+      ansible.builtin.command: /usr/sbin/sshd -t
+      changed_when: false
+
+    - name: Reload SSH.
+      ansible.builtin.systemd_service:
+        name: ssh.service
+        state: reloaded
+      when: network_ssh_changed.changed
+
+    - name: Create the folder of the staged network configuration.
+      ansible.builtin.file:
+        path: /var/lib/network_role
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Stage the new /etc/network/interfaces.
+      ansible.builtin.copy:
+        src: interfaces
+        dest: /var/lib/network_role/interfaces
+        owner: root
+        group: root
+        mode: '0644'
+
+    - name: Copy the handover to '/usr/local/sbin/network_apply'.
+      ansible.builtin.copy:
+        src: network_apply.sh
+        dest: /usr/local/sbin/network_apply
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Hand the interfaces over to NetworkManager.
+      ansible.builtin.shell: |
+        systemctl reset-failed network-apply.service 2> /dev/null || true
+        systemd-run --unit=network-apply /usr/local/sbin/network_apply
+      when: network_interfaces.changed
+
+    - name: Reconnect after the handover.
+      ansible.builtin.meta: reset_connection
+
+    - name: Wait for the box to answer again.
+      ansible.builtin.wait_for_connection:
+        delay: 15
+        timeout: 180
+
+    # --skip-tags network_cancel_undo leaves the undo running, which proves it
+    # without breaking the network for real.
+    - name: Cancel the undo.
+      ansible.builtin.systemd_service:
+        name: network-undo.timer
+        state: stopped
+      tags:
+        - network_cancel_undo

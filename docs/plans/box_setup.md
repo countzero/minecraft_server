@@ -112,20 +112,24 @@ row in `README.md`.
 - [ ] Copy the public key from PowerShell, as Windows has no `ssh-copy-id`:
       `Get-Content $env:USERPROFILE\.ssh\id_ed25519.pub | ssh ansible@minecraft.fritz.box "mkdir -p ~/.ssh && chmod 700 ~/.ssh && cat >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys"`;
       test it in a second session; add the sudoers drop-in.
-- [ ] Write `inventory/production/hosts.yml` and the `ssh.config` entry; run
-      `ansible-playbook --inventory ./inventory/production --check --diff --tags common`.
+- [ ] Run `ansible-playbook --inventory ./inventory/production --check --diff --tags common`;
+      `inventory/production/hosts.yml` and the `ssh.config` entry are written.
 - [ ] Apply the production playbook with `--tags common,docker`; the `common`
       and `docker` roles already pass on the practice VM
       (`docs/practice_environment.md`).
 - [ ] Record `smartctl --all`, which the `common` role installed, start
       `smartctl --test=long`, and put attributes 177 and 241 and the result in
       `docs/hardware.md`.
-- [ ] Write the `network` role with the automatic undo.
+- [x] Write the `network` role with the automatic undo; on the practice target
+      it handed `eth0` to NetworkManager, kept key-only SSH across a reboot,
+      reported `changed=0` on the next run, and its undo restored the old files
+      and rebooted when the run skipped the cancel.
 - [ ] **Stop for the user**, with a monitor and keyboard at the box: apply the
-      `network` role over the cable, prove the undo with a deliberately broken
-      setting, and check that the FRITZ!Box still lists the box as `minecraft`.
-      The role cannot run on the practice VM first (`AGENTS.md` →
-      *Agent Autonomy*).
+      `network` role over the cable, prove the undo with
+      `--skip-tags network_cancel_undo` on a run that changes something, and
+      check that the FRITZ!Box still lists the box as `minecraft`. On the box
+      the handover cuts the playbook's session, which the practice target's
+      TAP card keeps (`AGENTS.md` → *Agent Autonomy*).
 - [ ] Check the Geyser pin against the current Bedrock release
       (`docs/operations.md` → *Bedrock Updates*), then apply the `minecraft`
       role.
@@ -159,9 +163,10 @@ Portability checks:
 
 ## Risks
 
-- The network role cannot be practiced on the VM, whose network `guest.sh`
-  configures through ifupdown; a monitor and keyboard are the fallback if the
-  undo fails.
+- On the practice target the network role hands over only `eth0`, while the
+  TAP card that carries the playbook stays with ifupdown, so the reconnect
+  after a cut session is first tried on the box; a monitor and keyboard are the
+  fallback if the undo fails.
 - The CPU reached 96 °C in a CPU-only stress test in a 2014 review, so Chunky may
   throttle; MSPT decides, temperatures are recorded.
 - Windows can disable mDNS per network profile, and whether Minecraft on a phone
