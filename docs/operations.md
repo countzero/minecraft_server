@@ -11,14 +11,12 @@ Java players, on port 25565:
 | ---------------------------------- | ------------------------------------------------------ |
 | *LAN* list                         | Every network: the box announces itself                |
 | `minecraft.local`                  | Every network except guest Wi-Fi that blocks multicast |
-| `minecraft.home.arpa`              | At home only, through a hosts-file line on each PC     |
+| `minecraft.fritz.box`              | Behind a FRITZ!Box, which names the box after its host |
 | `minecraft-server-local.home.arpa` | The practice VM, through a hosts-file line on Windows  |
 
-At home, each PC gets `192.168.178.x minecraft.home.arpa` in
-`C:\Windows\System32\drivers\etc\hosts`, with the address the FRITZ!Box always
-gives the box; a FRITZ!Box cannot serve `home.arpa` names itself. Away from
-home the line points at the wrong network, so players use the *LAN* list or
-`minecraft.local` there.
+A FRITZ!Box answers for the host name a device sends with its DHCP request, so
+`minecraft.fritz.box` needs no setup on any PC; behind another router, players
+use the *LAN* list or `minecraft.local`.
 
 Bedrock players on a phone or tablet: *Play* → *Servers* → *Add Server*, the
 box's address on the current network, port 19132. The first join asks once
@@ -144,7 +142,7 @@ is old, so a backup counts only once a copy sits off the box: after a session,
 pull them from Windows into the repository's `.local/backups/`:
 
 ```powershell
-scp -o ConnectTimeout=10 -r ansible@minecraft.home.arpa:/srv/minecraft_server/backups/. .local/backups/
+scp -o ConnectTimeout=10 -r ansible@minecraft.fritz.box:/srv/minecraft_server/backups/. .local/backups/
 ```
 
 A backup on demand: `sudo docker compose exec backup backup now`.

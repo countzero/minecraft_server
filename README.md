@@ -10,7 +10,7 @@ two players. It travels: plug it into power and a network, switch it on, and joi
 | --------------------- | ------------------------------------------------------ |
 | *LAN* list            | Every network: the box announces itself                |
 | `minecraft.local`     | Every network except guest Wi-Fi that blocks multicast |
-| `minecraft.home.arpa` | At home only, through one line in each PC's hosts file |
+| `minecraft.fritz.box` | Behind a FRITZ!Box, without any setup                  |
 
 ## Status
 
