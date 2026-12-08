@@ -90,9 +90,9 @@ the box; the inventory is the only switch.
 - [x] Boot the box once and check: `eth0` gets an address by DHCP, the disk is
       `/dev/vda`, `debconf-show grub-pc` names an install device, `python3` and
       `python3-apt` are installed, and the image has no SSH host keys.
-- [ ] Write `qemu_host.rb`, `prepare_qemu_network.ps1`, `guest.sh`, and rewrite
+- [x] Write `qemu_host.rb`, `prepare_qemu_network.ps1`, `guest.sh`, and rewrite
       `machines.rb` and the `Vagrantfile` for QEMU.
-- [ ] Copy the VirtualBox target's backups to `.local/backups/practice_vm/`,
+- [x] Copy the VirtualBox target's backups to `.local/backups/practice_vm/`,
       then destroy the VirtualBox VMs, only while no other session uses them.
 - [ ] `vagrant up`; then check: a second run reports `changed=0`, Java joins
       at `minecraft-server-local.home.arpa` and Bedrock for Windows at

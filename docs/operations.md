@@ -13,7 +13,6 @@ Java players, on port 25565:
 | `minecraft.local`                  | Every network except guest Wi-Fi that blocks multicast |
 | `minecraft.home.arpa`              | At home only, through a hosts-file line on each PC     |
 | `minecraft-server-local.home.arpa` | The practice VM, through a hosts-file line on Windows  |
-| `minecraft-server-local.local`     | The practice VM, from the home network                 |
 
 At home, each PC gets `192.168.178.x minecraft.home.arpa` in
 `C:\Windows\System32\drivers\etc\hosts`, with the address the FRITZ!Box always

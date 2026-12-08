@@ -1,22 +1,75 @@
 #
 # Minecraft Server Practice Environment
 #
-# Two VirtualBox machines: a target that mimics the box and a controller that
-# runs the same Ansible playbook against it (docs/practice_environment.md).
+# Two QEMU machines under the Windows Hypervisor Platform: a target that mimics
+# the box and a controller that runs the same Ansible playbook against it
+# (docs/practice_environment.md).
 #
 
 ENV['VAGRANT_EXPERIMENTAL'] = 'typed_triggers'
 
+# Vagrant would otherwise pick VirtualBox where it is installed.
+ENV['VAGRANT_DEFAULT_PROVIDER'] = 'qemu'
+
+# vagrant-qemu lets Vagrant start the machines in parallel, and the
+# controller's playbook would reach the target before it boots.
+ENV['VAGRANT_NO_PARALLEL'] = 'yes'
+
 require_relative './configuration/machines'
+require_relative './library/qemu_host'
+require 'base64'
+require 'json'
+
+QemuHost.remove_stale_pidfiles(__dir__)
+
+if ['up', 'reload'].include?(ARGV[0])
+
+    # Vagrant keeps using the provider a machine was created with.
+    if !Dir.glob(File.join(__dir__, '.vagrant', 'machines', '*', 'virtualbox', 'id')).empty?
+        abort 'VirtualBox machines of this checkout still exist; remove them with "vagrant destroy --force" ' \
+              '(docs/practice_environment.md → Setup on Windows), then run "vagrant up" again.'
+    end
+
+    missing = QemuHost.missing_host_setup(QEMU_REQUIREMENTS)
+    if !missing.empty?
+        abort "The host is not prepared for QEMU (missing: #{missing.join(', ')}); " \
+              'see docs/practice_environment.md → Setup on Windows.'
+    end
+
+    networks = MACHINE_CONFIGURATIONS.map { |machine_configuration| machine_configuration[:network] }
+    if !QemuHost.missing_network(networks, PROVISIONING_SHARE).empty?
+        $stdout.puts 'Preparing the TAP adapters and the SMB share on this host; confirm the administrator prompt...'
+        networks_argument = Base64.strict_encode64(JSON.generate(networks.map do |network|
+            { 'TapAdapter' => network[:tap_adapter], 'HostAddress' => network[:host_ip_v4_address], 'GuestAddress' => network[:ip_v4_address] }
+        end))
+        system('pwsh', '-NoProfile', '-ExecutionPolicy', 'Bypass',
+            '-File', File.join(__dir__, 'scripts', 'prepare_qemu_network.ps1'),
+            '-Networks', networks_argument,
+            '-ShareName', PROVISIONING_SHARE[:name],
+            '-ShareAccount', PROVISIONING_SHARE[:account],
+            '-SharePath', PROVISIONING_SHARE[:path],
+            '-CredentialPath', PROVISIONING_SHARE[:credential_path],
+            '-ToolDirectory', TOOL_DIRECTORY)
+
+        missing = QemuHost.missing_network(networks, PROVISIONING_SHARE)
+        if !missing.empty?
+            abort "scripts/prepare_qemu_network.ps1 did not set up #{missing.join(', ')}; see its output above."
+        end
+    end
+end
+
+guest_script = File.read(File.expand_path('./configuration/guest.sh', __dir__))
 
 Vagrant.configure('2') do |configuration|
 
-    # The controller reaches the target with the host's key through the agent.
+    # The controller reaches the target and the box with the host's key.
     configuration.ssh.forward_agent = true
 
     configuration.vm.synced_folder '.', '/vagrant', :disabled => true
 
     MACHINE_CONFIGURATIONS.each do |machine_configuration|
+
+        network = machine_configuration[:network]
 
         configuration.vm.define(
             machine_configuration[:name],
@@ -24,74 +77,112 @@ Vagrant.configure('2') do |configuration|
             primary: machine_configuration[:is_primary]
         ) do |machine|
 
-            machine.vm.box = machine_configuration[:box]
-            machine.vm.box_version = machine_configuration[:box_version]
-            machine.vm.box_architecture = machine_configuration[:box_architecture]
+            machine.vm.box = BOX
+            machine.vm.box_url = BOX_URLS
+            machine.vm.box_download_checksum_type = 'sha256'
+            machine.vm.box_download_checksum = BOX_CHECKSUM
 
             machine.vm.hostname = "#{machine_configuration[:name]}.home.arpa"
 
-            machine_configuration[:ip_v4_addresses].each do |ip_v4_address|
-
-                machine.vm.network 'private_network', ip: ip_v4_address
+            # The controller mounts ../provisioning from the host's SMB share
+            # with SMB 3.1.1; dir_mode keeps the folder from being
+            # world-writable, where Ansible would ignore ansible.cfg.
+            mounts_share = machine_configuration.fetch(:mounts_provisioning_share, false)
+            share_environment = {}
+            if mounts_share
+                share_environment = {
+                    'PROVISIONING_SHARE_CREDENTIALS' => File.exist?(PROVISIONING_SHARE[:credential_path]) ? File.read(PROVISIONING_SHARE[:credential_path]) : '',
+                    'PROVISIONING_SHARE_FSTAB' => "//10.0.2.2/#{PROVISIONING_SHARE[:name]} /home/vagrant/provisioning cifs " \
+                        'vers=3.1.1,credentials=/etc/provisioning_share_credentials,uid=vagrant,gid=vagrant,' \
+                        'file_mode=0644,dir_mode=0755,mfsymlinks,_netdev,nofail 0 0',
+                }
             end
 
-            # A third adapter on the home network, where phones reach the server.
-            if (machine_configuration[:is_bridged])
-
-                machine.vm.network 'public_network', bridge: detect_bridge_adapter
-            end
-
-            if (machine_configuration.key?(:synced_folders))
-
-                machine_configuration[:synced_folders].each do |synced_folder|
-
-                    # Ansible ignores an ansible.cfg in a world-writable directory.
-                    machine.vm.synced_folder synced_folder[:host],
-                        synced_folder[:guest],
-                        mount_options: ['dmode=775,fmode=664']
-                end
-            end
-
-            if (machine_configuration.key?(:shell_inline_provisioning))
-
-                machine.vm.provision 'shell',
-                    privileged: true,
-                    keep_color: true,
-                    inline: machine_configuration[:shell_inline_provisioning]
-            end
+            # One shell provisioner per machine, because the controller's
+            # playbook runs after every provisioner (shell_inline_always).
+            machine.vm.provision 'shell',
+                privileged: true,
+                keep_color: true,
+                env: share_environment,
+                inline: [
+                    'set -e',
+                    "TAP_MAC_ADDRESS='#{network[:mac_address]}'",
+                    "TAP_ADDRESS='#{network[:ip_v4_address]}'",
+                    "HOST_ADDRESS='#{network[:host_ip_v4_address]}'",
+                    "SHARE_ACCESS='#{mounts_share ? 'yes' : 'no'}'",
+                    guest_script,
+                    machine_configuration[:shell_inline_provisioning],
+                ].join("\n")
 
             if (machine_configuration.key?(:shell_inline_always))
 
-                # We are using a trigger here as to get cross-platform compatible
-                # SSH agent forwarding. This is a workaround for a bug in Vagrant.
-                #
-                # @see https://github.com/hashicorp/vagrant/issues/12062
-                #
+                # We are running the playbook over Windows' own OpenSSH, which
+                # forwards the host's ssh-agent: Vagrant's provisioners do not
+                # (hashicorp/vagrant#12062), and a `vagrant ssh` would wait for
+                # the machine lock this provisioning holds. The host key is kept
+                # beside the machine's key and emptied first, as a rebuilt VM's
+                # new key would make ssh switch agent forwarding off.
                 machine.trigger.after :provisioner_run, type: :hook do |trigger|
-                    trigger.run = {
-                        inline: "vagrant ssh #{machine_configuration[:name]} -- '#{machine_configuration[:shell_inline_always]}'"
-                    }
+                    trigger.ruby do |_environment, _machine|
+                        ssh = File.join(ENV.fetch('SystemRoot', 'C:\\Windows'), 'System32', 'OpenSSH', 'ssh.exe')
+                        machine_directory = File.join(__dir__, '.vagrant', 'machines', machine_configuration[:name], 'qemu')
+                        known_hosts = File.join(machine_directory, 'known_hosts')
+                        File.delete(known_hosts) if File.exist?(known_hosts)
+                        succeeded = system(ssh, '-A', '-p', network[:forwarded_port].to_s,
+                            '-i', File.join(machine_directory, 'private_key'),
+                            '-o', 'IdentitiesOnly=yes', '-o', 'StrictHostKeyChecking=no',
+                            '-o', "UserKnownHostsFile=#{known_hosts}", '-o', 'LogLevel=ERROR',
+                            'vagrant@127.0.0.2', machine_configuration[:shell_inline_always])
+                        raise "The playbook run over SSH ended with exit code #{$?.exitstatus}." if !succeeded
+                    end
                 end
             end
 
-            machine.vm.provider 'virtualbox' do |virtualbox|
+            # @see https://github.com/ppggff/vagrant-qemu/blob/v0.8.0/README.md
+            machine.vm.provider 'qemu' do |qemu, override|
 
-                virtualbox.name = machine_configuration[:name]
-                virtualbox.gui = false
+                forward_host = '127.0.0.2'
 
-                # See https://www.virtualbox.org/manual/topics/vboxmanage.html#vboxmanage-modifyvm
-                virtualbox.customize [
-                    'modifyvm', :id,
-                    '--cpus', machine_configuration[:cpus],
-                    '--memory', machine_configuration[:memory],
+                qemu.qemu_bin = QemuHost.binary
 
-                    # Capping the CPU cripples the VirtualBox performance.
-                    '--cpuexecutioncap', 100,
+                # i440fx with SeaBIOS, as the box is built, without the HPET.
+                qemu.machine = 'pc,accel=whpx,hpet=off'
+                qemu.cpu = 'host'
+                qemu.smp = "#{machine_configuration[:cpus]},sockets=1,cores=#{machine_configuration[:cpus]},threads=1"
+                qemu.memory = "#{machine_configuration[:memory]}M"
 
-                    # The host's resolver answers the guests' DNS queries.
-                    '--natdnsproxy1', 'on',
-                    '--natdnshostresolver1', 'on',
+                qemu.drive_interface = 'none'
+                qemu.extra_drive_args = 'discard=unmap'
+
+                # We are passing both network cards ourselves: vagrant-qemu 0.8.0
+                # binds its forwards to every host interface and has no TAP
+                # support on Windows. The user-mode card carries SSH on
+                # 127.0.0.2, which no other host interface answers on, and the
+                # VM's way out; the TAP card the practice network. Windows' QEMU
+                # does not daemonize, and its monitor and serial console are
+                # Unix sockets in Vagrant's tmp directory.
+                qemu.net_device = nil
+                qemu.ssh_host = forward_host
+                qemu.ssh_port = network[:forwarded_port]
+                qemu.no_daemonize = true
+                qemu.control_port = nil
+                qemu.debug_port = nil
+                qemu.extra_qemu_args = [
+                    '-name', machine_configuration[:name],
+                    '-device', 'virtio-blk-pci,drive=disk0,addr=0x4',
+                    '-netdev', "user,id=net0,ipv6=off,hostfwd=tcp:#{forward_host}:#{network[:forwarded_port]}-:22",
+                    '-device', 'virtio-net-pci,netdev=net0,addr=0x3',
+                    '-netdev', "tap,id=lan,ifname=#{network[:tap_adapter]}",
+                    '-device', "virtio-net-pci,netdev=lan,addr=0x5,mac=#{network[:mac_address]}",
                 ]
+
+                # The user-mode network answers Vagrant's first SSH probe itself
+                # and retries the guest only after about 6 s; after 3 s Vagrant
+                # connects again.
+                override.ssh.connect_timeout = 3
+
+                # The plugin's defaults drop the VGA card the box was built with.
+                qemu.other_default = ['-parallel', 'none', '-monitor', 'none', '-display', 'none', '-vga', 'std']
             end
         end
     end

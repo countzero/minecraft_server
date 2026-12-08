@@ -25,43 +25,49 @@ authorize_public_key = <<-SHELL
         echo "#{public_key}" >> /home/vagrant/.ssh/authorized_keys
 SHELL
 
-# The host adapter that carries the home network, so a phone can reach the
-# target. MINECRAFT_SERVER_BRIDGE overrides the detection, which takes the first
-# adapter that is up and has an address other than a link-local one.
-def detect_bridge_adapter
-    return ENV['MINECRAFT_SERVER_BRIDGE'] if ENV['MINECRAFT_SERVER_BRIDGE']
+# QEMU numbers the release candidates of 11.2.0 as 11.1.90 and up; 11.2 is the
+# first release that reboots a guest under the Windows Hypervisor Platform.
+QEMU_REQUIREMENTS = {
+    :qemu_minimum_version => '11.1.90',
+    :plugin_version => '0.8.0',
+}
 
-    vboxmanage = File.join(ENV.fetch('VBOX_MSI_INSTALL_PATH', ''), 'VBoxManage')
-    adapters = IO.popen([vboxmanage, 'list', 'bridgedifs'], &:read).split(/\r?\n\r?\n/)
-    adapter = adapters.find do |block|
-        block =~ /^Status:\s+Up$/ &&
-            block =~ /^IPAddress:\s+(\d+\.\d+\.\d+\.\d+)$/ &&
-            !$1.start_with?('169.254.', '0.')
-    end
-    adapter && adapter[/^Name:\s+(.+)$/, 1].strip
-end
+TOOL_DIRECTORY = File.join(ENV.fetch('LOCALAPPDATA', ''), 'minecraft_server').tr('/', '\\')
 
-# The base box leaves GRUB's install device empty, which fails every upgrade of
-# grub-pc and with it the first apt dist-upgrade.
-select_grub_install_device = <<-SHELL
-    echo "Selecting '/dev/sda' as GRUB's install device..."
-    echo "grub-pc grub-pc/install_devices multiselect /dev/sda" | debconf-set-selections
-    DEBIAN_FRONTEND=noninteractive dpkg --configure --pending
-SHELL
+# The controller mounts ../provisioning from this SMB share, as QEMU on Windows
+# has no shared folder that writes back; scripts/prepare_qemu_network.ps1
+# creates the share and its account and writes the account's credentials.
+PROVISIONING_SHARE = {
+    :name => 'minecraft-server-provisioning',
+    :account => 'mc-provisioning',
+    :path => File.expand_path('../provisioning', __dir__).tr('/', '\\'),
+    :credential_path => File.join(TOOL_DIRECTORY, 'provisioning_share_credentials').tr('/', '\\'),
+}
 
-BOX = 'bento/debian-13'
-BOX_VERSION = '202510.26.0'
+# Built by box/build_box.ps1 and published as a release asset
+# (docs/version_control.md → Base Box Releases); a local build is tried first.
+BOX = 'minecraft-server-debian-13-amd64-2026-12-08'
+BOX_CHECKSUM = 'f6304271cfb8c38822e2198e39aa2dede1c444b2e5c47d15a14d00902471c685'
+BOX_URLS = [
+    File.expand_path("../../.local/boxes/#{BOX}.box", __dir__),
+    "https://github.com/countzero/minecraft_server/releases/download/box-debian-13-amd64-2026-12-08/#{BOX}.box",
+]
 
-# The target comes first: Vagrant starts the machines in definition order, and
-# the controller's provisioner needs the target up.
+# Every VM gets a TAP adapter of its own, as QEMU on Windows has no host-only
+# network. The host holds the VM's address plus 100 as its end of the link
+# and routes to the VM. The MAC spells the VM's address, and SSH is forwarded
+# on 127.0.0.2 at 40000 plus its last octet. Adapter names, addresses and ports
+# must be unique among all QEMU VMs of the host.
 MACHINE_CONFIGURATIONS = [
     {
         :name => 'minecraft-server-local',
-        :box => BOX,
-        :box_version => BOX_VERSION,
-        :box_architecture => 'amd64',
-        :ip_v4_addresses => ['10.0.0.60'],
-        :is_bridged => true,
+        :network => {
+            :ip_v4_address => '10.0.0.60',
+            :host_ip_v4_address => '10.0.0.160',
+            :tap_adapter => 'mc-local',
+            :mac_address => '02:00:0a:00:00:3c',
+            :forwarded_port => 40060,
+        },
         :is_primary => false,
         :starts_on_vagrant_up => true,
         :cpus => 2,
@@ -69,8 +75,6 @@ MACHINE_CONFIGURATIONS = [
         :shell_inline_provisioning => <<-SHELL,
 
             #{authorize_public_key}
-
-            #{select_grub_install_device}
 
             echo "Adding the controller's hostname to '/etc/hosts'..."
             grep --quiet 'minecraft-server-ansible.home.arpa' /etc/hosts ||
@@ -80,16 +84,14 @@ MACHINE_CONFIGURATIONS = [
     },
     {
         :name => 'minecraft-server-ansible',
-        :box => BOX,
-        :box_version => BOX_VERSION,
-        :box_architecture => 'amd64',
-        :ip_v4_addresses => ['10.0.0.61'],
-        :synced_folders => [
-            {
-                :host => './provisioning',
-                :guest => '/home/vagrant/provisioning',
-            },
-        ],
+        :network => {
+            :ip_v4_address => '10.0.0.61',
+            :host_ip_v4_address => '10.0.0.161',
+            :tap_adapter => 'mc-ansible',
+            :mac_address => '02:00:0a:00:00:3d',
+            :forwarded_port => 40061,
+        },
+        :mounts_provisioning_share => true,
         :is_primary => true,
         :starts_on_vagrant_up => true,
         :cpus => 2,
@@ -98,17 +100,26 @@ MACHINE_CONFIGURATIONS = [
 
             #{authorize_public_key}
 
-            #{select_grub_install_device}
-
             echo "Adding the target's hostname to '/etc/hosts'..."
             grep --quiet 'minecraft-server-local.home.arpa' /etc/hosts ||
                 echo "10.0.0.60 minecraft-server-local.home.arpa" >> /etc/hosts
 
+            echo "Installing 'ansible', 'python3-apt' and 'cifs-utils' of the current Debian distribution..."
+            apt-get --allow-releaseinfo-change update && apt-get --yes install ansible python3-apt cifs-utils
+
+            echo "Mounting the host's share of 'provisioning' at '/home/vagrant/provisioning'..."
+            install --mode=0600 /dev/null /etc/provisioning_share_credentials
+            printf '%s\\n' "${PROVISIONING_SHARE_CREDENTIALS}" > /etc/provisioning_share_credentials
+            # A lazy unmount, as Ansible's SSH control sockets outlive the last
+            # run inside the share for a minute.
+            sed --in-place '\\#[[:space:]]/home/vagrant/provisioning[[:space:]]#d' /etc/fstab
+            echo "${PROVISIONING_SHARE_FSTAB}" >> /etc/fstab
+            mountpoint --quiet /home/vagrant/provisioning && umount --lazy /home/vagrant/provisioning
+            mkdir --parents /home/vagrant/provisioning
+            mount /home/vagrant/provisioning
+
             echo "Copying the SSH configuration file to '/home/vagrant/.ssh/config'..."
             install --owner=vagrant --group=vagrant --mode=644 /home/vagrant/provisioning/ssh.config /home/vagrant/.ssh/config
-
-            echo "Installing 'ansible' and 'python3-apt' of the current Debian distribution..."
-            apt-get --allow-releaseinfo-change update && apt-get --yes install ansible python3-apt
 
         SHELL
         :shell_inline_always => <<-SHELL.strip,

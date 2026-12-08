@@ -6,8 +6,7 @@
     - common
 
 # The Debian installer seeds automatic updates as off, and installing the
-# package later does not turn them on. The base box of the practice VMs also
-# disables them in 10periodic, which this later file overrides.
+# package later does not turn them on.
 - name: Enable the daily automatic security updates.
   ansible.builtin.copy:
     dest: /etc/apt/apt.conf.d/20auto-upgrades
@@ -18,17 +17,6 @@
     owner: root
     group: root
     mode: '0644'
-  tags:
-    - common
-
-# The base box of the practice VMs masks these services.
-- name: Unmask the services that run the automatic updates.
-  ansible.builtin.systemd_service:
-    name: "{{ item }}"
-    masked: false
-  loop:
-    - apt-daily.service
-    - apt-daily-upgrade.service
   tags:
     - common
 

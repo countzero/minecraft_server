@@ -5,7 +5,7 @@ against them.
 
 ## Machines
 
-Both run on the VirtualBox host-only network 10.0.0.0/24, defined in
+Both run on QEMU under the Windows Hypervisor Platform, defined in
 `infrastructure/configuration/machines.rb`.
 
 | Machine                    | Address   | What it does                                                       |
@@ -13,15 +13,18 @@ Both run on the VirtualBox host-only network 10.0.0.0/24, defined in
 | `minecraft-server-local`   | 10.0.0.60 | The target: mimics the box, has no Ansible on it                   |
 | `minecraft-server-ansible` | 10.0.0.61 | The controller: runs Debian's `ansible` against the target and box |
 
-The target also has a bridged adapter on the home network, so a phone reaches
-its server: the router assigns its address, and Windows finds it as
-`minecraft-server-local.local`. `machines.rb` bridges the first host adapter
-that is up with a routable address; `MINECRAFT_SERVER_BRIDGE` names another one.
+Each VM has two network cards. `eth0` is QEMU's user-mode network: the VM's way
+out, and SSH from Windows through a forward on `127.0.0.2`. `eth1` sits on a TAP
+adapter of its own (`mc-local`, `mc-ansible`), on which Windows holds the VM's
+address plus 100 and routes to the VM, so Windows reaches 10.0.0.60 and .61 and
+the VMs reach each other through Windows. Nothing on the home network reaches
+the VMs.
 
-Each is reached as `<machine>.home.arpa` from the other, through `/etc/hosts`.
-The controller sees `infrastructure/provisioning/` as
-`/home/vagrant/provisioning`, a VirtualBox synced folder, so an edit on Windows
-is live in the next run.
+Each is reached as `<machine>.home.arpa` from the other, through `/etc/hosts`;
+the controller reaches the box as `minecraft.fritz.box`, which the FRITZ!Box
+resolves. The controller sees `infrastructure/provisioning/` as
+`/home/vagrant/provisioning`, an SMB share of Windows, so an edit on Windows is
+live in the next run and a file written in the VM lands in the repository.
 
 ## Why It Looks Like This
 
@@ -30,9 +33,16 @@ is live in the next run.
   ([Ansible](https://docs.ansible.com/ansible/latest/installation_guide/intro_installation.html)).
 - **Two VMs, not one**: Ansible on the target would make it unlike the box, and
   rebuilding the target keeps the controller.
-- **Base box `bento/debian-13`**, pinned in `machines.rb`: `debian/trixie64` has
-  only a libvirt build and Debian stopped maintaining Vagrant images, and an own
-  Packer box would need a mirror to host it.
+- **QEMU under the Windows Hypervisor Platform**, beside the other QEMU VMs of
+  the host. Its network on Windows has no host-only mode and no reliable bridge
+  over Wi-Fi, hence the TAP adapters and no way in from the home network.
+- **An own base box** (*Base Box*): `bento/debian-13` has no build for QEMU, and
+  the box this repository builds starts from the same install as the box, so the
+  playbook meets the same state on both.
+- **What only a VM needs stays outside Ansible**: `configuration/guest.sh` gives
+  each VM its TAP address, a firewall against Windows' loopback, which QEMU's
+  user-mode network exposes as 10.0.2.2, and a clock check that steps the clock
+  after Windows slept. The roles never learn they run in a VM.
 - **The local inventory is Ansible's default** (`ansible.cfg`), so the box is
   reached only with an explicit `--inventory ./inventory/production`.
 - **Docker CE pinned to exact package versions** in the `docker` role, so the VM
@@ -40,17 +50,36 @@ is live in the next run.
   not Docker's repository, so the engine moves only when the pins move.
 - **The host's SSH key** (`~/.ssh/id_ed25519.pub`) is read when Vagrant runs and
   authorized on both VMs, so no key is tracked. The controller reaches the target
-  with it through agent forwarding, which works for its provisioner only through
-  a trigger that runs `vagrant ssh`
-  ([hashicorp/vagrant#12062](https://github.com/hashicorp/vagrant/issues/12062)).
+  and the box with it through agent forwarding; the Vagrantfile runs the
+  playbook over Windows' own OpenSSH, because Vagrant's provisioners forward no
+  agent ([hashicorp/vagrant#12062](https://github.com/hashicorp/vagrant/issues/12062)).
 
 ## Setup on Windows
 
-1. Install VirtualBox and a Vagrant release that supports it; VirtualBox 7.2
-   needs Vagrant 2.4.9 or newer.
-2. Keep the OpenSSH agent running with the key loaded: `ssh-add -l` lists it.
-3. To join the target's server from Windows, add
-   `10.0.0.60 minecraft-server-local.home.arpa` to the hosts file (admin rights).
+1. Windows 11 with the *Windows Hypervisor Platform* feature on
+   (`Enable-WindowsOptionalFeature -Online -FeatureName HypervisorPlatform`,
+   then reboot).
+2. Vagrant, Packer and QEMU on `PATH`; `machines.rb` names the oldest QEMU it
+   accepts, and `qemu-system-x86_64 -accel help` must list `whpx`. qemu.org links
+   the Windows builds (https://www.qemu.org/download/#windows); Smart App
+   Control blocks builds that are not signed.
+3. `vagrant plugin install vagrant-qemu --plugin-version <version in machines.rb>`.
+4. Keep the OpenSSH agent running with the key loaded: `ssh-add -l` lists it.
+5. To join the target's server and to log in to the VMs by name from Windows,
+   add both to the hosts file (admin rights):
+
+   ```Text
+   10.0.0.60 minecraft-server-local.home.arpa
+   10.0.0.61 minecraft-server-ansible.home.arpa
+   ```
+
+The first `vagrant up` asks once for administrator rights:
+`infrastructure/scripts/prepare_qemu_network.ps1` downloads the TAP driver,
+creates the TAP adapters and shares `infrastructure/provisioning/` with a local
+account of its own, whose password it keeps under `%LOCALAPPDATA%\minecraft_server`.
+
+VMs created under VirtualBox must go first: `vagrant destroy --force` while
+VirtualBox is still installed; the Vagrantfile refuses to start until then.
 
 ## Daily Use
 
@@ -63,8 +92,14 @@ Run in `infrastructure/`.
 | Run one role on the target                      | `vagrant ssh minecraft-server-ansible -- 'cd ~/provisioning && ansible-playbook playbook/site.yml --limit minecraft-server-local.home.arpa --tags docker'` |
 | Show what a run would change                    | add `--check --diff` to the `ansible-playbook` call                                                                                                        |
 | Open a shell on the target                      | `vagrant ssh minecraft-server-local`                                                                                                                       |
+| Open a shell on the controller with your agent  | `ssh -A vagrant@minecraft-server-ansible.home.arpa`                                                                                                        |
 | Stop both VMs                                   | `vagrant halt`                                                                                                                                             |
 | Rebuild the target from scratch                 | `vagrant destroy minecraft-server-local --force; vagrant up minecraft-server-local; vagrant provision minecraft-server-ansible`                            |
+
+A shell opened with `ssh -A` carries your key on, so Ansible and `ssh` in the
+controller reach the target and the box; `vagrant ssh` forwards it as well. A
+rebuilt VM has a new host key, which `ssh-keygen -R <name>` clears from
+Windows' `known_hosts`.
 
 A `vagrant up` of an existing VM does not provision it; `vagrant provision` does.
 A run against a provisioned target reports `changed=0`; anything else is a role
@@ -79,27 +114,35 @@ session uses the VMs, and every other change runs one role with `--limit` and
 `--tags` (*Daily Use*). Every call carries a timeout (`AGENTS.md` →
 *Long-Running Commands*).
 
-## Base Box Quirks
+## Base Box
 
-The bento box differs from a fresh Debian install in ways the setup corrects,
-each at the line that does it:
+`infrastructure/box/` builds the base box with Packer from the Debian netinst
+image, with the choices the box is installed with (`http/preseed.cfg`). It
+differs from the box where a VM must:
 
-- GRUB's install device is empty, so the first upgrade of `grub-pc` fails;
-  `machines.rb` selects `/dev/sda` before Ansible runs.
-- `10periodic` turns off the automatic updates and the `apt-daily` services are
-  masked; the `common` role overrides the one and unmasks the other.
-- Its Debian point release is older than the current one; the `common` role
-  upgrades it.
+- the first user is `vagrant`, with Vagrant's insecure keys, which Vagrant
+  replaces at the first start, and passwordless `sudo`;
+- BIOS instead of UEFI, the disk is `/dev/vda`, and the network cards are named
+  `eth0` and `eth1`, as the build and the Vagrantfile put the first card in
+  different PCI slots;
+- no SSH host keys and an empty machine-id, so each VM generates its own at its
+  first boot.
+
+`.\infrastructure\box\build_box.ps1` builds it into `.local/boxes/` with its
+SHA-256. A new build gets the date in its name, because Vagrant never replaces a
+box it already has under that name; `machines.rb` then takes the new name,
+checksum and release URL. The box is published as described in
+`docs/version_control.md` → *Base Box Releases*. Until the release exists,
+`vagrant box add --name <name> --checksum-type sha256 --checksum <hash> <file>`
+adds the local build, as Vagrant refuses the list of URLs while one of them is
+missing.
 
 ## Limits
 
 The VMs cannot stand in for the box everywhere:
 
-- Vagrant configures the target's network through ifupdown, so the `network`
+- `guest.sh` configures the VMs' network through ifupdown, so the `network`
   role is tested on the box only.
-- The target's first default route is the NAT adapter, which carries the *LAN*
-  list announcement away from the home network; the list is a box test.
-- The bridged adapter runs over the host's Wi-Fi, through which IPv6 may be
-  unreliable: one Java join at `minecraft-server-local.local` timed out while
-  later ones over IPv4 joined, and the cause was not captured.
+- Nothing on the home network reaches the VMs: the *LAN* list, `.local` names
+  and phones are tests of the box.
 - SMART, sensors, temperatures and MSPT describe the host, not the box.
