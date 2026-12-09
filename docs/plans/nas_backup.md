@@ -296,7 +296,8 @@ line in `.gitignore`; the mc-backup tag and its prune settings in
 `docs/operations.md` → *Backups*, *Restore* and the rows the role adds to
 *Where Things Live*; `docs/practice_environment.md` → *Setup on Windows*, for
 the `.env` step; `AGENTS.md` → *Data Safety*, *Agent Autonomy* and *Privacy*,
-for the off-box rule and the `.env` rule. Once `docs/plans/box_setup.md` is
+for the off-box rule and the `.env` rule, and `AGENTS.md` → *Server*, for the
+pinned binary. Once `docs/plans/box_setup.md` is
 deleted, also `infrastructure/provisioning/inventory/production/hosts.yml` and
 the box's entry in `infrastructure/provisioning/ssh.config`, for the host name.
 
@@ -335,7 +336,7 @@ the box's entry in `infrastructure/provisioning/ssh.config`, for the host name.
       moved aside, `restic restore latest:/var/cache/nas_backup/data --target data`
       brings the server back; list the snapshots from Windows with the
       release's `restic.exe`.
-- [ ] Write `docs/operations.md` → *Backups* (how the NAS copy works, how to
+- [x] Write `docs/operations.md` → *Backups* (how the NAS copy works, how to
       check it after a session) and *Restore* (from the NAS, on the box and
       from Windows) and the `AGENTS.md` rules.
 - [ ] On the box, once `docs/plans/box_setup.md` has applied the `minecraft`

@@ -43,7 +43,7 @@ names and addresses are fixed.
   rebuilds without asking.
 - On the production inventory (the box) only changes that ran clean on the
   local inventory, only while no player is online (`rcon-cli list`), and only
-  after a fresh backup has been copied to `.local/backups/`.
+  after a fresh backup sits off the box (*Data Safety*).
 - Network and SSH changes on the box run only through the `network` role's
   automatic undo, which restores the old setting unless the playbook reconnects
   within five minutes.
@@ -52,15 +52,17 @@ names and addresses are fixed.
 
 - `ONLINE_MODE` stays `true` for the life of the world: offline mode derives
   every player's UUID from the name, so their inventories no longer match.
-- Never run `docker compose down --volumes`, and never delete anything under
-  `/srv/minecraft_server/backups` or `.local/backups/`.
+- Never run `docker compose down --volumes`, never delete anything under
+  `/srv/minecraft_server/backups` or `.local/backups/`, and never forget or
+  prune snapshots in a NAS repository by hand.
 - The world and its backups live in host folders, never in named volumes; a
-  backup counts only once a copy sits off the box, in `.local/backups/`.
+  backup counts only once a copy sits off the box, in `.local/backups/` or in
+  the NAS repository (`docs/operations.md` → *Backups*).
 
 ## Server
 
-- Every image, Paper build and plugin is pinned in the `minecraft` role, never
-  `latest`; read the release notes before moving a pin.
+- Every image, Paper build, plugin and downloaded binary is pinned in the role
+  that installs it, never `latest`; read the release notes before moving a pin.
 - The server shares the host's network and answers on TCP 25565 (Java) and on
   TCP and UDP 19132 (Bedrock, through Geyser); RCON on 25575 stays on loopback
   (`rcon_guard.nft` in the `minecraft` role). Opening another port is the user's

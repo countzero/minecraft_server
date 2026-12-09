@@ -3,6 +3,16 @@
 Read when starting, stopping, backing up, restoring or administering the
 server, or helping a player join.
 
+- [Joining](#joining)
+- [Bedrock Updates](#bedrock-updates)
+- [Why It Looks Like This](#why-it-looks-like-this)
+- [Where Things Live](#where-things-live)
+- [Start and Stop](#start-and-stop)
+- [Administration](#administration)
+- [Pregenerating the World](#pregenerating-the-world)
+- [Backups](#backups): [The NAS Copy](#the-nas-copy), [Checking the NAS Copy](#checking-the-nas-copy)
+- [Restore](#restore): [From the Box's Archives](#from-the-boxs-archives), [From the NAS](#from-the-nas), [From Windows](#from-windows)
+
 ## Joining
 
 Java players, on port 25565:
@@ -53,6 +63,27 @@ release notes ask for it.
 - **Backups every two hours** with `itzg/mc-backup`, whose 24-hour default would
   never fire during a session. It reads the RCON password the server writes to
   `data/.rcon-cli.env`, so none is configured.
+- **The newest 50 backups, not seven days**: mc-backup prunes after every
+  backup, the one at boot included, so by age a trip would lose every day older
+  than a week, the days the box travels switched off counting too, before the
+  box is home to copy them to the NAS.
+- **restic for the NAS copy**, whose retention counts back from the newest
+  snapshot, so weeks without play delete nothing. Rejected: QNAP's snapshot and
+  HBS 3 versioning, which count calendar time; Borg, whose `--keep-within`
+  counts from now and which has no Windows build.
+- **The archive unpacked, not streamed**: restic matches unchanged files only
+  file by file. Fed one archive as a tar stream, it stored the whole world
+  again after a session that changed 2 of 64 region files.
+- **restic's release binary, pinned in the role**: Debian 13 ships an older
+  restic and never gets the fixes since. **No repository password**: a lost one
+  would lose every NAS backup, and the world is not secret.
+- **A kernel SMB mount per run**, with `cache=none`, so writes skip the
+  buffered path of open kernel bugs and the check reads what lies on the NAS.
+  Rejected: rclone, whose Debian build answers "not found" for a failed read;
+  SFTP, which QNAP allows administrators only.
+- **The NAS's short name**, which the FRITZ!Box answers; away from home it goes
+  to the local router, where `<nas>.fritz.box` would reach public DNS. The run
+  never creates a repository, so a foreign host of that name receives nothing.
 - **Host folders, not named volumes**, so no Docker command deletes the world.
 - **The announcement runs on the host**: the client takes the server's address
   from the packet's sender, which inside Docker's bridge network would be the
@@ -82,10 +113,15 @@ release notes ask for it.
 | `announce_lan_server.service`           | Sends the *LAN* list announcement every 1.5 s                |
 | `avahi-daemon.service`                  | Answers for `<hostname>.local`                               |
 | `rcon_guard.service`                    | Loads `rcon_guard.nft` at boot                               |
+| `nas_backup.timer`                      | Starts the NAS copy after boot and every hour                |
+| `/usr/local/sbin/nas_backup`            | The NAS copy that `nas_backup.service` runs                  |
+| `/etc/nas_backup/`                      | The NAS copy's settings and login, written from `.env`       |
+| `/var/cache/nas_backup/data`            | The archive the last NAS copy unpacked                       |
 
-Every setting lives in `infrastructure/provisioning/role/minecraft/`; a change
-made by hand on the box is overwritten by the next production run. Commands below
-run on the box in `/srv/minecraft_server`.
+Every setting lives in `infrastructure/provisioning/role/minecraft/` and
+`role/nas_backup/`, the NAS's address and login in the controller's `.env`; a
+change made by hand on the box is overwritten by the next production run.
+Commands below run on the box in `/srv/minecraft_server`.
 
 ## Start and Stop
 
@@ -138,8 +174,9 @@ a restart.
 
 The backup container saves the world once at start and then every two hours
 while a player is online, and keeps the newest 50 backups, about 15 GB. The disk
-is old, so a backup counts only once a copy sits off the box: after a session,
-pull them from Windows into the repository's `.local/backups/`:
+is old, so a backup counts only once a copy sits off the box: in the NAS
+repository at home, or pulled from Windows into the repository's
+`.local/backups/`:
 
 ```powershell
 scp -o ConnectTimeout=10 -r ansible@minecraft.fritz.box:/srv/minecraft_server/backups/. .local/backups/
@@ -147,10 +184,55 @@ scp -o ConnectTimeout=10 -r ansible@minecraft.fritz.box:/srv/minecraft_server/ba
 
 A backup on demand: `sudo docker compose exec backup backup now`.
 
+### The NAS Copy
+
+With `BACKUP_NAS_SHARE` set in the controller's `.env`, `nas_backup.timer`
+starts `nas_backup.service` 15 minutes after every boot and an hour after each
+run. Away from home the NAS does not answer and the run is skipped. At home the
+run takes, of every day that is newer than the repository's newest snapshot,
+that day's newest archive, unpacks it into `/var/cache/nas_backup/data` and
+backs that folder up with restic. It then keeps one snapshot per day for 14
+days, one per week for three months and one per month for a year, each span
+counted back from the newest snapshot, and reads 5% of the repository back.
+Measured on the practice VM, the first snapshot stores about 250 MiB and a
+session around one base about 15 MiB.
+
+The run never creates a repository. For a new machine, once, after the role
+has run:
+
+```Shell
+sudo mkdir -p /run/nas_repository
+sudo bash -c 'set -a; . /etc/nas_backup/nas_backup.env; mount -t cifs "$NAS_BACKUP_SHARE" /run/nas_repository -o credentials=/etc/nas_backup/credentials,vers=3.1.1,cache=none,soft,nounix'
+sudo restic --insecure-no-password --repo /run/nas_repository/$(hostname --short) init
+sudo umount /run/nas_repository
+```
+
+The same mount and `--repo` serve every restic command below. The repository
+has no password: `--insecure-no-password` belongs on every call.
+
+### Checking the NAS Copy
+
+A failed run shows only as a failed unit; nothing reports it. After a session at
+home:
+
+| Task                     | Command                                                  |
+| ------------------------ | -------------------------------------------------------- |
+| Result of the last run   | `systemctl status nas_backup.service`                    |
+| What it uploaded         | `sudo journalctl -u nas_backup.service -n 40 --no-pager` |
+| When the next run starts | `systemctl list-timers nas_backup.timer`                 |
+| Run it now               | `sudo systemctl start nas_backup.service`                |
+
+`Result=exec-condition` means the NAS did not answer, `success` that the run
+went through. A run that stays active after the NAS went away waits for it and
+finishes once it is back. `restic snapshots`, with the share mounted as above,
+lists what the NAS holds.
+
 ## Restore
 
 Tested on the practice VM. The current world is moved aside, not deleted, until
-the restored one is checked:
+the restored one is checked.
+
+### From the Box's Archives
 
 ```Shell
 sudo docker compose down
@@ -162,3 +244,34 @@ sudo docker compose up --detach --wait
 
 `restore-tar-backup` unpacks the newest backup into the empty `data` folder. To
 restore an older one, move the newer files out of `backups/` first.
+
+### From the NAS
+
+With the share mounted as in *The NAS Copy*, `latest` or a snapshot's ID from
+`snapshots` picks the world:
+
+```Shell
+sudo docker compose down
+sudo mv data data.before-restore
+sudo mkdir data
+sudo restic --insecure-no-password --repo /run/nas_repository/$(hostname --short) restore latest:/var/cache/nas_backup/data --target data
+sudo docker compose up --detach --wait
+```
+
+A box that is lost is restored the same way on its replacement, after the
+`minecraft` and `nas_backup` roles have run; the repository is the old box's
+host name.
+
+### From Windows
+
+The Windows build of the restic release that the `nas_backup` role pins reads
+the repository straight from the share, with a Windows account that may read
+it. Check the download against the SHA-256 on the release page:
+
+```powershell
+restic.exe --insecure-no-password --repo \\<nas>\<share>\<host> snapshots
+restic.exe --insecure-no-password --repo \\<nas>\<share>\<host> restore latest:/var/cache/nas_backup/data --target <folder>
+```
+
+`<folder>` then holds the server's `data` folder, which goes onto the box as in
+*From the NAS*.
