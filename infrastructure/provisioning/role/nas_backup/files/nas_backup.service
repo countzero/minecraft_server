@@ -9,6 +9,9 @@ EnvironmentFile=/etc/nas_backup/nas_backup.env
 # Away from home the NAS does not answer, and the run is skipped, not failed.
 ExecCondition=/usr/bin/timeout 3 /usr/bin/bash -c 'exec 3<>"/dev/tcp/$$1/445"' nas_probe ${NAS_BACKUP_HOST}
 ExecStart=/usr/local/sbin/nas_backup
+# The share is mounted in the service's own namespace, so it goes away with the
+# service even when a timeout or a kill skips the script's unmount.
+PrivateMounts=yes
 TimeoutStartSec=2h
 Nice=10
 IOSchedulingClass=idle
