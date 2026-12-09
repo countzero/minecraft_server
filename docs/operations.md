@@ -137,7 +137,7 @@ a restart.
 ## Backups
 
 The backup container saves the world once at start and then every two hours
-while a player is online, and deletes backups older than seven days. The disk
+while a player is online, and keeps the newest 50 backups, about 15 GB. The disk
 is old, so a backup counts only once a copy sits off the box: after a session,
 pull them from Windows into the repository's `.local/backups/`:
 

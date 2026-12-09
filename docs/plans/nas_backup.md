@@ -276,7 +276,7 @@ the box's entry in `infrastructure/provisioning/ssh.config`, for the host name.
 
 ## Steps
 
-- [ ] Read the mc-backup release notes and move the pin to a tag that removes a
+- [x] Read the mc-backup release notes and move the pin to a tag that removes a
       failed archive and counts only files when pruning (2026.12.1 or later),
       so the documented restore never unpacks a truncated newest archive; keep
       the last 50 archives instead of seven days, and say so in

@@ -53,7 +53,7 @@ services:
       - ./data:/data
 
   backup:
-    image: itzg/mc-backup:2026.11.0
+    image: itzg/mc-backup:2026.12.1
     restart: unless-stopped
     network_mode: host
     depends_on:
@@ -65,7 +65,11 @@ services:
       # The default of 24 h would never fire during a play session.
       BACKUP_INTERVAL: 2h
       PAUSE_IF_NO_PLAYERS: "true"
-      PRUNE_BACKUPS_DAYS: "7"
+      # Pruning by age would drop every trip day older than a week, the days
+      # the box travels switched off included, before the box is home to copy
+      # them to the NAS; a count caps the disk instead.
+      PRUNE_BACKUPS_DAYS: "0"
+      PRUNE_BACKUPS_COUNT: "50"
     volumes:
       # The backup reads the RCON password the server writes to
       # /data/.rcon-cli.env, so none is configured.
