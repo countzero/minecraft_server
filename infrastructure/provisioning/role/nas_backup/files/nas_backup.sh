@@ -8,6 +8,9 @@
 set -euo pipefail
 
 BACKUPS=/srv/minecraft_server/backups
+# A fixed path keeps every snapshot in one group for the retention. It stays
+# outside RESTIC_CACHE_DIR, which restic leaves out of every backup.
+EXTRACTED=/var/cache/nas_backup/data
 MOUNT_POINT=/run/nas_backup
 HOST=$(hostname --short)
 export RESTIC_REPOSITORY="${MOUNT_POINT}/${HOST}"
@@ -71,15 +74,18 @@ for day in $(printf '%s\n' "${!newest_of_day[@]}" | sort); do
         continue
     fi
 
-    # A power cut while mc-backup wrote the archive leaves it truncated.
-    if ! gzip --test "${BACKUPS}/${name}" 2> /dev/null; then
+    # restic matches unchanged files only file by file; fed the archive as one
+    # stream, it stored the whole world again after a session that changed 2 of
+    # 64 region files. A power cut while mc-backup wrote the archive leaves it
+    # truncated, which the extraction finds.
+    rm -rf "${EXTRACTED}"
+    mkdir "${EXTRACTED}"
+    if ! tar --extract --gzip --file "${BACKUPS}/${name}" --directory "${EXTRACTED}" 2> /dev/null; then
         echo "Skipping ${name}: the archive is incomplete." >&2
         continue
     fi
 
-    # The decompressed tar deduplicates unchanged region files, gzip output never.
-    restic backup --host "${HOST}" --tag minecraft_world --tag "src=${name}" --time "${local_time}" \
-        --stdin-filename world.tar --stdin-from-command -- gzip --decompress --stdout "${BACKUPS}/${name}"
+    restic backup --host "${HOST}" --tag minecraft_world --tag "src=${name}" --time "${local_time}" "${EXTRACTED}"
     added=true
 done
 

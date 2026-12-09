@@ -33,12 +33,12 @@ can use it with their own NAS, or with none.
   - mc-backup's own `restic` method: the container exits when the repository is
     unreachable at start, which on a box that travels is most starts.
 - **restic is the upstream release binary, pinned with its SHA-256 in the
-  role**, not Debian's package. Debian 13 ships 0.18.0, whose
-  `--stdin-filename` rejects a directory, whose `forget` ignores `RESTIC_HOST`,
-  and whose `--stdin-from-command` can hang after a failed upload, which a NAS
-  that drops away causes; restic left Debian testing, so Debian 13 never gets
-  the fixes. The repository format is the same, and the Windows build of the
-  same release restores from it. The pin moves only after its release notes are
+  role**, not Debian's package. Debian 13 ships 0.18.0 and never gets a later
+  one, as restic left Debian testing; 0.19 and 0.20 fixed, among others, a
+  crash on a key or config file an interrupted upload left short, `forget`
+  ignoring `RESTIC_HOST`, and two security holes in `restore`. The repository
+  format is the same, and the Windows build of the same release restores from
+  it. The pin moves only after its release notes are
   read, like every other pin (`AGENTS.md` → *Server*).
 - **The repository has no password** (`--insecure-no-password` on every restic
   call): a lost password would lose every NAS backup, and a Minecraft world is
@@ -74,10 +74,13 @@ can use it with their own NAS, or with none.
   Each run lists the archives under a shared `flock` on mc-backup's
   `.mc-backup-lock`, so none still being written is read, and takes the newest
   archive of each day that the repository lacks; the others of that day would
-  only be pruned. An archive that fails `gzip -t`, left by a power cut while
-  mc-backup wrote it, is skipped with a log line. restic reads the archive
-  through `gzip -dc` as `/world.tar`, so unchanged region files deduplicate,
-  which gzip output never does. `--time` is the archive's name, which mc-backup
+  only be pruned. The archive is extracted into `/var/cache/nas_backup/data`,
+  and restic backs up that folder: it matches unchanged files file by file, but
+  fed the same archive as one tar stream it stored the whole world again after
+  a session that changed 2 of 64 region files (*Risks*). An archive that fails
+  to extract, left by a power cut while mc-backup wrote it, is skipped with a
+  log line. The folder's fixed path keeps all snapshots in one group for the
+  retention. `--time` is the archive's name, which mc-backup
   writes in UTC, converted to the box's time zone, so a snapshot lands in the
   day it was played, not the day it was uploaded. Only archives newer than the
   repository's newest snapshot are taken, so one that retention pruned from the
@@ -87,7 +90,13 @@ can use it with their own NAS, or with none.
   process on this machine or older than 30 minutes, so a power cut never blocks
   the next run. After a run that added a snapshot it runs `forget --prune` and
   `check --read-data-subset=5%`. Every non-zero exit of restic fails the unit;
-  only "not at home" and a skipped archive do not.
+  only "not at home" and a skipped archive do not. The share is mounted in the
+  service's own mount namespace (`PrivateMounts=yes`), so a run that is killed
+  or times out leaves no mount behind.
+- **A failed run shows only as a failed unit**: `docs/operations.md` →
+  *Backups* says how to check after a session (`systemctl status nas_backup`
+  and the newest snapshot on the NAS). Rejected: a chat message through RCON,
+  and an e-mail or push message, which needs an account and more secrets.
 - **Retention**, a setting in the role: one snapshot per day for 14 days, one
   per week for three months, one per month for a year:
   `--keep-within-daily 14d --keep-within-weekly 3m --keep-within-monthly 1y`.
@@ -95,7 +104,8 @@ can use it with their own NAS, or with none.
   without play delete nothing; the first backup after a break prunes what has
   fallen out. restic ORs the rules, and a snapshot that is the newest of its
   day and its week counts once. That keeps 14 to 36 snapshots, by how often
-  someone plays. Rejected: `--keep-daily 14 --keep-weekly 13 --keep-monthly 12`,
+  someone plays; in the repository's first year its first snapshot is kept as
+  well. Rejected: `--keep-daily 14 --keep-weekly 13 --keep-monthly 12`,
   which counts play days rather than calendar spans, so one weekend a month
   keeps seven weekends of dailies and no monthlies.
 - **At home or not**: the run resolves the NAS name and opens TCP 445 within
@@ -148,13 +158,12 @@ can use it with their own NAS, or with none.
     from the Windows PC's address.
   - A local user, not an administrator, read/write on that share only,
     explicit *Deny* on every share `everyone` can open, application privileges
-    down to Microsoft Networking, and an individual quota of 20 GB, above the
-    *high* estimate in *Risks*. QTS turns quotas on for all users at once, so
-    the all-users quota gets its largest value; administrators are exempt.
-  - The NAS has one thick volume in one storage pool, so a daily snapshot of
-    that volume, kept 14 days, is the safety net against a box that prunes
-    wrongly: the box's account can delete, because `prune` must. The global
-    snapshot settings stay as they are.
+    down to Microsoft Networking. No quota: the repository stays under 3 GB
+    by *Risks*, and QTS would turn quotas on for every user at once.
+  - No snapshot schedule on the NAS's thick volume for now: it would protect
+    against a box that prunes wrongly, as the box's account can delete because
+    `prune` must, but it covers every share on the volume and its space
+    (*Risks*).
   - The NAS's host name lives only in `.env` (`AGENTS.md` → *Privacy*).
 - **Both copies count** as off the box: the NAS repository at home, the `scp`
   pull into `.local/backups/` everywhere else (`AGENTS.md` → *Data Safety*,
@@ -170,10 +179,10 @@ can use it with their own NAS, or with none.
   week or month, and take durations in `y`, `m`, `d`, `h` only (`1w` is
   rejected): restic `internal/restic/snapshot_policy.go` (`ApplyPolicy`),
   `internal/restic/duration.go` (`ParseDuration`)
-- `--stdin-from-command` creates no snapshot when the command exits non-zero:
-  https://restic.readthedocs.io/en/stable/040_backup.html (*Reading data from
-  a command*); `--time` is parsed as `2006-01-02 15:04:05` in the process's
-  local zone: restic `cmd/restic/cmd_backup.go` (`runBackup`)
+- `--time` is parsed as `2006-01-02 15:04:05` in the process's local zone:
+  restic `cmd/restic/cmd_backup.go` (`runBackup`). restic leaves its own cache
+  folder out of a backup, so a folder inside `RESTIC_CACHE_DIR` became an
+  empty snapshot on the practice VM.
 - restic exit codes 0, 1, 3, 10 (no repository), 11 (locked), 12 (wrong
   password), 130, for every command that opens a repository:
   https://restic.readthedocs.io/en/stable/075_scripting.html; an empty
@@ -190,9 +199,11 @@ can use it with their own NAS, or with none.
   `--insecure-no-password` operates a repository with an empty password; it
   must be given to every command, and `key passwd` can set a password later
   (same page, *Repositories with empty password*).
-- restic 0.18.1 and 0.19.0 fix `--stdin-filename` with a directory (#5324),
-  `forget` ignoring `RESTIC_HOST` (#5325) and a hang of `--stdin-from-command`
-  after a failed upload (#5683): https://github.com/restic/restic/blob/master/CHANGELOG.md.
+- restic 0.18.1 to 0.20.0 fix `forget` ignoring `RESTIC_HOST` (#5325), a crash
+  on a key or config file shorter than its encryption overhead (#21977) and
+  two security fixes in `restore`, for file owners and for writes outside the
+  target (#22178, #22180):
+  https://github.com/restic/restic/blob/master/CHANGELOG.md.
   Debian 13 ships 0.18.0 and restic left testing:
   https://tracker.debian.org/pkg/restic. Release binaries are signed with the
   key the docs name:
@@ -239,11 +250,8 @@ can use it with their own NAS, or with none.
   https://docs.qnap.com/operating-system/qts/5.2.x/en-us/conflicts-in-shared-folder-permissions-54363A37.html
 - Only QNAP administrators log in over SSH, and SFTP needs SSH:
   https://docs.qnap.com/operating-system/qts/5.2.x/en-us/configuring-ssh-connections-928DF42B.html
-- QTS quotas are off by default, turned on for all users at once, and an
-  individual quota beats the all-users one:
-  https://docs.qnap.com/operating-system/qts/5.2.x/en-us/quota-conflicts-68B4C873.html;
-  administrators are not restricted:
-  https://www.qnap.com/en-us/how-to/faq/article/why-does-my-user-quota-show-over-limit-or-negative-available-space
+- QTS quotas are off by default and turned on for all users at once:
+  https://docs.qnap.com/operating-system/qts/5.2.x/en-us/quota-conflicts-68B4C873.html
 - The TBS-464 has an Intel Celeron N5105 and 8 GB and runs QTS 5.2:
   https://www.qnap.com/en/product/tbs-464/specs/hardware; with 4 GB or more an
   Intel NAS keeps 256 snapshots per volume:
@@ -303,65 +311,79 @@ the box's entry in `infrastructure/provisioning/ssh.config`, for the host name.
       play and the `.env` step in `docs/practice_environment.md`. On the
       practice target, an empty `BACKUP_NAS_SHARE` installs nothing and a
       missing `.env` stops the run with its message.
-- [ ] **Stop for the user, at the NAS**: create the shared folder and the user
-      as decided, and a daily snapshot schedule on the thick volume with
-      *Maximum number of snapshots to keep* 14 and smart snapshots on; fill in
-      `infrastructure/provisioning/.env` from `.env.example`, with the NAS
-      account's password from `openssl rand -hex 32`.
-- [ ] On the practice target: apply the role, `restic init` by hand, check in
+- [x] **Stop for the user, at the NAS**: create the shared folder and the user
+      as decided; fill in `infrastructure/provisioning/.env` from
+      `.env.example`, with the NAS account's password from
+      `openssl rand -hex 32`.
+- [x] On the practice target: apply the role, `restic init` by hand, check in
       `/proc/fs/cifs/DebugData` that the mount negotiated neither POSIX
       extensions nor encryption, and measure what a snapshot adds (*Added to
       the repository*) for an unchanged world and after a play session around
       one spot. Goes on while the session adds under 100 MB, about a third of
       the world; otherwise stop for the user with the numbers.
-- [ ] On the practice target: a run with the NAS unreachable skips without a
+- [x] On the practice target: a run with the NAS unreachable skips without a
       failed unit; a run against a share without a repository writes nothing;
-      a truncated archive is skipped; a run killed mid-upload leaves the next
-      run working; a run that adds a snapshot prunes by the policy
-      (`forget --dry-run` first); a second run reports nothing new;
-      `changed=0` on the next playbook run.
-- [ ] Restore on the practice target from the NAS:
-      `restic dump --host <host> latest /world.tar | gzip > backups/world-<time>.tar.gz`,
-      then `docs/operations.md` → *Restore*; list the snapshots from Windows
-      with the release's `restic.exe`.
-- [ ] Write `docs/operations.md` → *Backups* and *Restore* and the
-      `AGENTS.md` rules; delete this plan.
+      a truncated archive is skipped; a run killed mid-upload leaves no mount
+      and the next run working; a run whose NAS drops away mid-upload waits
+      and finishes once it returns, and stopping it, as a shutdown does,
+      takes about 20 s; the retention keeps 37, 27 and 14 snapshots of three
+      play patterns in a scratch repository; a second run reports nothing new;
+      the timer runs the backup 15 minutes after a boot; `changed=0` on the
+      next playbook run.
+- [x] Restore on the practice target from the NAS: the newest snapshot equals
+      its source archive file by file; with the server stopped and `data`
+      moved aside, `restic restore latest:/var/cache/nas_backup/data --target data`
+      brings the server back; list the snapshots from Windows with the
+      release's `restic.exe`.
+- [ ] Write `docs/operations.md` → *Backups* (how the NAS copy works, how to
+      check it after a session) and *Restore* (from the NAS, on the box and
+      from Windows) and the `AGENTS.md` rules.
 - [ ] On the box, once `docs/plans/box_setup.md` has applied the `minecraft`
       role: apply `nas_backup`, `restic init` the box's repository, and check
-      the first snapshot after a boot at home.
+      the first snapshot after a boot at home: the short NAS name resolves, and
+      the snapshot's time is its archive's name in the box's time zone, which
+      the practice VM, running on UTC, could not show.
+- [ ] After the first sessions on the box, compare what each snapshot adds
+      with the emulated sizes in *Risks*.
 - [ ] Once `docs/plans/box_setup.md` is done, move the box's host name
       (`minecraft.fritz.box`) into `.env`; that plan owns the files involved
-      until then.
+      until then. Delete this plan.
 
 ## Risks
 
-- Sizes are estimates until the practice measurement. A rewritten chunk moves
-  within its region file, so every region file a player touched is stored
-  almost whole again, about 10 MB each; how many get touched depends on play
-  style:
+- Sizes were measured on the practice VM with the world pregenerated to a
+  radius of 1,500 and play emulated by force-loading chunks, not with a player.
+  A rewritten chunk moves within its region file, so every region file touched
+  is stored almost whole again:
 
-  | Quantity                          | Low    | Typical | High   |
-  | --------------------------------- | ------ | ------- | ------ |
-  | Overworld after pregeneration     | 280 MB | 360 MB  | 500 MB |
-  | One `tar.gz` backup               | 200 MB | 290 MB  | 430 MB |
-  | One snapshot after 2 h of play    | 10 MB  | 30 MB   | 350 MB |
-  | Repository, 14 to 36 snapshots    | 0.5 GB | 1.3 GB  | 13 GB  |
-  | The same as plain `tar.gz` copies | 3 GB   | 10 GB   | 15 GB  |
+  | Quantity                                  | Measured                       |
+  | ----------------------------------------- | ------------------------------ |
+  | Pregeneration                             | 9 min, 371 MB, 64 region files |
+  | One `tar.gz` backup                       | 256 MB                         |
+  | First snapshot on the NAS                 | 252 MiB stored                 |
+  | Snapshot of an unchanged world            | 0.3 MiB stored                 |
+  | 10 min at one base (2 region files)       | 14 MiB stored                  |
+  | 8 areas across the map (14 region files)  | 72 MiB stored                  |
+  | The same 8 areas fed as one tar stream    | 203 MiB stored                 |
 
-  *Typical* is a player building around one base; *high* one exploring the
-  whole pregenerated square every session, which also grows the world past
-  it.
+  With one session between kept snapshots, the repository holds about 0.5 to
+  0.8 GB at one base and up to 2.9 GB exploring; plain `tar.gz` copies of the
+  same 14 to 36 days would take 3.6 to 9.2 GB. Exploring past the pregenerated
+  square also grows the world.
 - Of a trip with more than 50 backups, about eight days of daily play, only the
   last 50 reach the NAS; the `scp` pull is the only way to keep the rest.
-- The box's NAS account can delete, because `prune` must; only the volume's
-  snapshots protect against a box that deletes wrongly, for 14 days.
-- On a thick volume every block changed after a snapshot is kept in the
-  storage pool's free space, for everything on the volume, not only the
-  backups; below 32 GB free in the pool, QTS deletes the oldest snapshots
-  first.
+- The box's NAS account can delete, because `prune` must, and no NAS snapshot
+  protects the share: a box that deletes wrongly, through a bug or an
+  attacker, loses the NAS's history, and only the box's last 50 archives and
+  the `scp` pull remain. A daily snapshot of the volume, kept 14 days, would
+  close this; on a thick volume it keeps every block changed after it in the
+  storage pool's free space, for everything on the volume, and below 32 GB
+  free QTS deletes the oldest snapshots first.
 - Away from home a device of the NAS's name on the other network receives an
   NTLMv2 login, which a long random password keeps from being cracked.
 - Whether the box resolves the short name is shown on the practice VM only,
   which asks the same FRITZ!Box; the first run at home on the box confirms it.
 - A 6.12 report of zero-filled writes on CIFS was never explained; the
   partial `check` after every snapshot is what would find it.
+- Not tested: a run while mc-backup writes an archive, which the shared
+  `flock` keeps apart (*Facts it rests on*).
