@@ -1,0 +1,10 @@
+[Unit]
+Description=Copy the world backups to the NAS after boot and every hour
+
+# The box travels switched off, so arriving home is a boot.
+[Timer]
+OnBootSec=15min
+OnUnitInactiveSec=1h
+
+[Install]
+WantedBy=timers.target

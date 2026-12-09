@@ -1,0 +1,34 @@
+# Copies the world backups into a restic repository on a NAS whenever the box
+# is at home (docs/operations.md → Backups). The NAS's address and secrets come
+# from the controller's .env; an empty BACKUP_NAS_SHARE installs nothing.
+
+# The file test comes first: the ini lookup fails without a clear message when
+# the file is missing.
+- name: Check the controller's .env.
+  ansible.builtin.assert:
+    that:
+      - nas_backup_env_file is file
+    fail_msg: "{{ nas_backup_env_file }} is missing; copy .env.example beside it and fill it in."
+    quiet: true
+  tags:
+    - nas_backup
+
+# The values pass through systemd's EnvironmentFile= and a mount.cifs
+# credentials file, whose quoting rules differ; this subset reads alike in both.
+- name: Check the NAS settings in the controller's .env.
+  ansible.builtin.assert:
+    that:
+      - nas_backup_share is match('^//[A-Za-z0-9.-]+/[A-Za-z0-9._-]+$')
+      - nas_backup_user is match('^[A-Za-z0-9._@-]+$')
+      - nas_backup_password is match('^[A-Za-z0-9._~+/@,:=-]+$')
+    fail_msg: "BACKUP_NAS_SHARE needs the form //<host>/<share>, and the user and password must be set; see .env.example."
+    quiet: true
+  when: nas_backup_share | length > 0
+  tags:
+    - nas_backup
+
+- ansible.builtin.import_tasks: install_restic.yml
+  when: nas_backup_share | length > 0
+
+- ansible.builtin.import_tasks: install_nas_backup.yml
+  when: nas_backup_share | length > 0

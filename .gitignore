@@ -19,5 +19,8 @@ infrastructure/box/packer_cache/
 # Ansible's run log, written next to ansible.cfg.
 infrastructure/provisioning/ansible.log
 
+# The playbook's site values and secrets; .env.example lists the keys.
+infrastructure/provisioning/.env
+
 # Sublime Text workspace state; the project file is tracked.
 *.sublime-workspace

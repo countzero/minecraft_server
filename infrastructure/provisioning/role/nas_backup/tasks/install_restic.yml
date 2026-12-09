@@ -1,0 +1,51 @@
+- name: Install the packages the NAS backup needs.
+  ansible.builtin.apt:
+    name:
+      - bzip2
+      - cifs-utils
+      - jq
+    state: present
+  tags:
+    - nas_backup
+
+- name: Create restic's folder.
+  ansible.builtin.file:
+    path: /usr/local/lib/restic
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+  tags:
+    - nas_backup
+
+# Debian's restic is older and never gets the fixes the backup relies on
+# (docs/plans/nas_backup.md).
+- name: Download restic {{ nas_backup_restic_version }}.
+  ansible.builtin.get_url:
+    url: "https://github.com/restic/restic/releases/download/v{{ nas_backup_restic_version }}/restic_{{ nas_backup_restic_version }}_linux_amd64.bz2"
+    dest: "/usr/local/lib/restic/restic_{{ nas_backup_restic_version }}_linux_amd64.bz2"
+    checksum: "sha256:{{ nas_backup_restic_sha256 }}"
+    owner: root
+    group: root
+    mode: '0644'
+  tags:
+    - nas_backup
+
+- name: Unpack restic {{ nas_backup_restic_version }}.
+  ansible.builtin.shell: |
+    bunzip2 --stdout restic_{{ nas_backup_restic_version }}_linux_amd64.bz2 > restic_{{ nas_backup_restic_version }}.tmp
+    chmod 0755 restic_{{ nas_backup_restic_version }}.tmp
+    mv restic_{{ nas_backup_restic_version }}.tmp restic_{{ nas_backup_restic_version }}
+  args:
+    chdir: /usr/local/lib/restic
+    creates: "/usr/local/lib/restic/restic_{{ nas_backup_restic_version }}"
+  tags:
+    - nas_backup
+
+- name: Link '/usr/local/bin/restic' to restic {{ nas_backup_restic_version }}.
+  ansible.builtin.file:
+    src: "/usr/local/lib/restic/restic_{{ nas_backup_restic_version }}"
+    dest: /usr/local/bin/restic
+    state: link
+  tags:
+    - nas_backup

@@ -18,8 +18,7 @@ can use it with their own NAS, or with none.
 - **Engine: restic on the box**, run by a systemd timer of the host, with a
   repository on the NAS. `restic forget` implements GFS and measures its
   windows from the newest snapshot, so a long break without play never ages
-  the history away. restic encrypts and authenticates every file, so the SMB
-  transport needs no encryption of its own. Rejected:
+  the history away. Rejected:
   - Borg 1.4: `--keep-within` counts from now, its FAQ advises against a
     repository on a network filesystem, and it has no Windows build. Kopia and
     rustic: outside Debian, and neither has an SMB backend either; Kopia cannot
@@ -41,6 +40,14 @@ can use it with their own NAS, or with none.
   the fixes. The repository format is the same, and the Windows build of the
   same release restores from it. The pin moves only after its release notes are
   read, like every other pin (`AGENTS.md` → *Server*).
+- **The repository has no password** (`--insecure-no-password` on every restic
+  call): a lost password would lose every NAS backup, and a Minecraft world is
+  not secret. Its files are still authenticated, so `check` finds damage.
+  The share is closed to every other NAS user, and neither the share nor SMB
+  encrypts, so whoever gets the NAS's disks or listens on the home network can
+  read the world. `restic key passwd` sets a password later if the share ever
+  goes to a cloud. Rejected: a restic password, one more
+  secret whose loss costs every backup.
 - **Transport: a kernel CIFS mount with restic's local backend**, mounted by the
   run and unmounted after it, never at boot, with
   `vers=3.1.1,cache=none,soft,nounix,echo_interval=10` and no `seal`. Without
@@ -72,8 +79,10 @@ can use it with their own NAS, or with none.
   through `gzip -dc` as `/world.tar`, so unchanged region files deduplicate,
   which gzip output never does. `--time` is the archive's name, which mc-backup
   writes in UTC, converted to the box's time zone, so a snapshot lands in the
-  day it was played, not the day it was uploaded. An archive already in the
-  repository is recognized by its `src=<name>` tag.
+  day it was played, not the day it was uploaded. Only archives newer than the
+  repository's newest snapshot are taken, so one that retention pruned from the
+  repository is never uploaded again; a `src=<name>` tag names each snapshot's
+  archive.
 - **Each run** starts with `restic unlock`, which removes only locks of a dead
   process on this machine or older than 30 minutes, so a power cut never blocks
   the next run. After a run that added a snapshot it runs `forget --prune` and
@@ -119,9 +128,13 @@ can use it with their own NAS, or with none.
   unquoted and use `[A-Za-z0-9._~+/@,:=-]` only, the subset that Ansible's
   parser, systemd's `EnvironmentFile=` and Compose read alike; passwords come
   from `openssl rand -hex 32`. Agents never read `.env`. Keys:
-  `BACKUP_NAS_SHARE` (`//<host>/<share>`, the host as its full name
-  `<nas>.fritz.box` or an address, since FRITZ!OS no longer hands out a search
-  domain), `BACKUP_NAS_USER`, `BACKUP_NAS_PASSWORD`, `BACKUP_RESTIC_PASSWORD`.
+  `BACKUP_NAS_SHARE` (`//<host>/<share>`), `BACKUP_NAS_USER`,
+  `BACKUP_NAS_PASSWORD`. The host is the NAS's short name: the FRITZ!Box
+  answers it as a plain DNS query, without the search domain FRITZ!OS no longer
+  hands out, and away from home the short name goes to the local router, where
+  `<nas>.fritz.box` would reach public DNS. Rejected: the full name, which
+  leaves home; an address, which another home's router may give to any
+  device.
 - **What else moves to `.env`**: the box's host name (`minecraft.fritz.box` in
   the production inventory and `ssh.config`), as the last step, once
   `docs/plans/box_setup.md` is done: that plan owns both files until then.
@@ -173,8 +186,10 @@ can use it with their own NAS, or with none.
   restic `internal/backend/local/local.go` (`Save`). The docs advise against
   CIFS on older kernels only:
   https://restic.readthedocs.io/en/stable/030_preparing_a_new_repo.html
-  (*Local*), https://github.com/restic/restic/issues/2659. Losing the password
-  loses the repository (same page).
+  (*Local*), https://github.com/restic/restic/issues/2659. Since 0.17.0,
+  `--insecure-no-password` operates a repository with an empty password; it
+  must be given to every command, and `key passwd` can set a password later
+  (same page, *Repositories with empty password*).
 - restic 0.18.1 and 0.19.0 fix `--stdin-filename` with a directory (#5324),
   `forget` ignoring `RESTIC_HOST` (#5325) and a hang of `--stdin-from-command`
   after a failed upload (#5683): https://github.com/restic/restic/blob/master/CHANGELOG.md.
@@ -256,8 +271,11 @@ can use it with their own NAS, or with none.
   https://manpages.debian.org/trixie/systemd/systemd.exec.5.en.html (*Environment*)
 - FRITZ!OS 8.50 no longer hands out `fritz.box` as the search domain:
   https://download.avm.de/fritzbox/fritzbox-7530-ax/other/fritz.os/info_en.txt.
-  `.box` is a delegated top-level domain, so away from a FRITZ!Box the NAS name
-  is asked of public DNS: https://www.iana.org/domains/root/db/box.html
+  `.box` is a delegated top-level domain, so away from a FRITZ!Box a
+  `fritz.box` name is asked of public DNS:
+  https://www.iana.org/domains/root/db/box.html. On the practice VM, whose DNS
+  queries go to the FRITZ!Box, glibc's resolver sent the NAS's short name as is
+  and the FRITZ!Box answered it, with no search domain in `/etc/resolv.conf`.
 - An NTLMv2 response is checked against password guesses offline:
   https://attack.mitre.org/techniques/T1557/001/
 
@@ -281,16 +299,15 @@ the box's entry in `infrastructure/provisioning/ssh.config`, for the host name.
       so the documented restore never unpacks a truncated newest archive; keep
       the last 50 archives instead of seven days, and say so in
       `docs/operations.md` → *Backups*.
-- [ ] Write the `nas_backup` role, `.env.example`, the `.gitignore` line, the
+- [x] Write the `nas_backup` role, `.env.example`, the `.gitignore` line, the
       play and the `.env` step in `docs/practice_environment.md`. On the
       practice target, an empty `BACKUP_NAS_SHARE` installs nothing and a
       missing `.env` stops the run with its message.
 - [ ] **Stop for the user, at the NAS**: create the shared folder and the user
       as decided, and a daily snapshot schedule on the thick volume with
       *Maximum number of snapshots to keep* 14 and smart snapshots on; fill in
-      `infrastructure/provisioning/.env` from `.env.example`, with both
-      passwords from `openssl rand -hex 32` and the restic password also kept
-      in a password manager.
+      `infrastructure/provisioning/.env` from `.env.example`, with the NAS
+      account's password from `openssl rand -hex 32`.
 - [ ] On the practice target: apply the role, `restic init` by hand, check in
       `/proc/fs/cifs/DebugData` that the mount negotiated neither POSIX
       extensions nor encryption, and measure what a snapshot adds (*Added to
@@ -342,11 +359,9 @@ the box's entry in `infrastructure/provisioning/ssh.config`, for the host name.
   storage pool's free space, for everything on the volume, not only the
   backups; below 32 GB free in the pool, QTS deletes the oldest snapshots
   first.
-- Away from home the box asks public DNS for the NAS name, and another home's
-  device of that name or address receives an NTLMv2 login, which a long random
-  password keeps from being cracked.
-- A lost restic password loses every NAS backup; the `.env` on Windows, the
-  root-only copy on the box and the password manager are the only places it
-  lives.
+- Away from home a device of the NAS's name on the other network receives an
+  NTLMv2 login, which a long random password keeps from being cracked.
+- Whether the box resolves the short name is shown on the practice VM only,
+  which asks the same FRITZ!Box; the first run at home on the box confirms it.
 - A 6.12 report of zero-filled writes on CIFS was never explained; the
   partial `check` after every snapshot is what would find it.

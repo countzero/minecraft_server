@@ -1,0 +1,14 @@
+[Unit]
+Description=Copy the world backups to the NAS
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/nas_backup/nas_backup.env
+# Away from home the NAS does not answer, and the run is skipped, not failed.
+ExecCondition=/usr/bin/timeout 3 /usr/bin/bash -c 'exec 3<>"/dev/tcp/$$1/445"' nas_probe ${NAS_BACKUP_HOST}
+ExecStart=/usr/local/sbin/nas_backup
+TimeoutStartSec=2h
+Nice=10
+IOSchedulingClass=idle

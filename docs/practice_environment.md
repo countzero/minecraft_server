@@ -73,6 +73,10 @@ live in the next run and a file written in the VM lands in the repository.
    10.0.0.61 minecraft-server-ansible.home.arpa
    ```
 
+6. Copy `infrastructure/provisioning/.env.example` to `.env` beside it and fill
+   it in; the playbook stops without it, and an empty `BACKUP_NAS_SHARE` leaves
+   the NAS backup off (`docs/operations.md` → *Backups*).
+
 The first `vagrant up` asks once for administrator rights:
 `infrastructure/scripts/prepare_qemu_network.ps1` downloads the TAP driver,
 creates the TAP adapters and shares `infrastructure/provisioning/` with a local

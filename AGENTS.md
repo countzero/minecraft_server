@@ -73,7 +73,9 @@ names and addresses are fixed.
 No player names, Wi-Fi names or passwords, local user names, home folder paths or
 addresses of a real network in any tracked file or commit message. The practice
 VMs' network 10.0.0.0/24 is allowed; the box's address appears only as the
-placeholder `192.168.178.x`.
+placeholder `192.168.178.x`. Site values and secrets live in the gitignored
+`infrastructure/provisioning/.env`, which agents never read;
+`.env.example` beside it lists the keys.
 
 ## Long-Running Commands
 

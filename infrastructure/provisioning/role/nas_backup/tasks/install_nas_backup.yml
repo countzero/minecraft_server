@@ -1,0 +1,66 @@
+- name: Create the NAS backup's folders.
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0700'
+  loop:
+    - /etc/nas_backup
+    - /var/cache/nas_backup
+  tags:
+    - nas_backup
+
+- name: Write the NAS backup's settings to '/etc/nas_backup/nas_backup.env'.
+  ansible.builtin.template:
+    src: nas_backup.env.j2
+    dest: /etc/nas_backup/nas_backup.env
+    owner: root
+    group: root
+    mode: '0600'
+  tags:
+    - nas_backup
+
+- name: Write the NAS login to '/etc/nas_backup/credentials'.
+  ansible.builtin.template:
+    src: nas_credentials.j2
+    dest: /etc/nas_backup/credentials
+    owner: root
+    group: root
+    mode: '0600'
+  no_log: true
+  diff: false
+  tags:
+    - nas_backup
+
+- name: Copy the NAS backup to '/usr/local/sbin/nas_backup'.
+  ansible.builtin.copy:
+    src: nas_backup.sh
+    dest: /usr/local/sbin/nas_backup
+    owner: root
+    group: root
+    mode: '0755'
+  tags:
+    - nas_backup
+
+- name: Copy the NAS backup's units to '/etc/systemd/system/'.
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: '0644'
+  loop:
+    - nas_backup.service
+    - nas_backup.timer
+  tags:
+    - nas_backup
+
+- name: Start the NAS backup's timer at every boot.
+  ansible.builtin.systemd_service:
+    name: nas_backup.timer
+    daemon_reload: true
+    enabled: true
+    state: started
+  tags:
+    - nas_backup

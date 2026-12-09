@@ -15,6 +15,7 @@
     - common
     - docker
     - minecraft
+    - nas_backup
 
 # Hands the network of the machines that travel to NetworkManager: the box.
 - hosts: portable-machines

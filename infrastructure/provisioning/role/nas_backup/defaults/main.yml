@@ -1,0 +1,18 @@
+# The controller's .env, beside ansible.cfg; .env.example lists its keys.
+nas_backup_env_file: "{{ playbook_dir | dirname }}/.env"
+
+nas_backup_share: "{{ lookup('ansible.builtin.ini', 'BACKUP_NAS_SHARE', type='properties', file=nas_backup_env_file, case_sensitive=true, interpolation=false, default='') }}"
+nas_backup_user: "{{ lookup('ansible.builtin.ini', 'BACKUP_NAS_USER', type='properties', file=nas_backup_env_file, case_sensitive=true, interpolation=false, default='') }}"
+nas_backup_password: "{{ lookup('ansible.builtin.ini', 'BACKUP_NAS_PASSWORD', type='properties', file=nas_backup_env_file, case_sensitive=true, interpolation=false, default='') }}"
+
+# Read the release notes before moving the pin; the checksum is the asset's
+# SHA-256 on the release page.
+# @see https://github.com/restic/restic/releases
+nas_backup_restic_version: 0.20.0
+nas_backup_restic_sha256: 0ccd9fa7885074a24603b051e01bf9bd8b5e45d6a1791e9d9887e9e9372107f7
+
+# One snapshot per day for 14 days, per week for three months, per month for a
+# year, each window counted back from the newest snapshot.
+nas_backup_keep_within_daily: 14d
+nas_backup_keep_within_weekly: 3m
+nas_backup_keep_within_monthly: 1y
