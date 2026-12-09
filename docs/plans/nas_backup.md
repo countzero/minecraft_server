@@ -1,0 +1,336 @@
+# NAS Backup
+
+Copies the world backups from the box into a restic repository on a NAS at
+home with Grandfather-Father-Son retention, and keeps the NAS's address and
+secrets in a gitignored `.env`.
+
+## Goal
+
+Today a backup counts only once someone pulls it by hand with `scp` into
+`.local/backups/` on Windows, and the box keeps its own archives for seven days
+on a 2014 SSD. A backup should reach the NAS on its own whenever the box is at
+home, keep a long history that thins out with age, and survive months without
+play. The NAS name, account and passwords stay out of the repository, so others
+can use it with their own NAS, or with none.
+
+## Decisions
+
+- **Engine: restic on the box**, run by a systemd timer of the host, with a
+  repository on the NAS. `restic forget` implements GFS and measures its
+  windows from the newest snapshot, so a long break without play never ages
+  the history away. restic encrypts and authenticates every file, so the SMB
+  transport needs no encryption of its own. Rejected:
+  - Borg 1.4: `--keep-within` counts from now, its FAQ advises against a
+    repository on a network filesystem, and it has no Windows build. Kopia and
+    rustic: outside Debian, and neither has an SMB backend either; Kopia cannot
+    keep a number of play days that lie weeks apart. Duplicacy, Duplicity,
+    rdiff-backup and rsnapshot: retention by age from now, or no deduplication,
+    or no encryption.
+  - QNAP snapshot Smart Versioning and HBS 3 Smart Versioning as the GFS: both
+    count calendar time, so a long break empties them unless a floor holds;
+    snapshots in QTS cover the whole volume; HBS 3 writes `.qdff` that needs
+    QNAP's tool to restore. QTS has no job that deletes old files from a share,
+    so the box would have to prune anyway.
+  - mc-backup's own `restic` method: the container exits when the repository is
+    unreachable at start, which on a box that travels is most starts.
+- **restic is the upstream release binary, pinned with its SHA-256 in the
+  role**, not Debian's package. Debian 13 ships 0.18.0, whose
+  `--stdin-filename` rejects a directory, whose `forget` ignores `RESTIC_HOST`,
+  and whose `--stdin-from-command` can hang after a failed upload, which a NAS
+  that drops away causes; restic left Debian testing, so Debian 13 never gets
+  the fixes. The repository format is the same, and the Windows build of the
+  same release restores from it. The pin moves only after its release notes are
+  read, like every other pin (`AGENTS.md` → *Server*).
+- **Transport: a kernel CIFS mount with restic's local backend**, mounted by the
+  run and unmounted after it, never at boot, with
+  `vers=3.1.1,cache=none,soft,nounix,echo_interval=10` and no `seal`. Without
+  the page cache, writes skip the buffered path two open kernel bugs need, and
+  `check` reads what lies on the NAS rather than what the box remembers;
+  `nounix` keeps the SMB3 POSIX extensions off, so `chmod` succeeds without
+  effect. The box runs Debian's security kernel, which `unattended-upgrades`
+  installs. The local backend writes each file under a temporary name and
+  renames it. Rejected: restic's `rclone:` backend with Debian's rclone,
+  whose `serve restic` answers 404 when listing or reading fails (a pruned
+  repository was wiped this way) and whose SMB backend writes in place;
+  `rest-server` in a container on the NAS, which avoids the kernel client but
+  is a service outside Ansible's reach; SFTP and rsync over SSH, which QTS
+  allows administrators only.
+- **mc-backup stays as it is**: archives every two hours while someone plays,
+  seven days on the box, the `scp` pull and the documented restore unchanged.
+  Each run lists the archives under a shared `flock` on mc-backup's
+  `.mc-backup-lock`, so none still being written is read, and takes the newest
+  archive of each day that the repository lacks; the others of that day would
+  only be pruned. An archive that fails `gzip -t`, left by a power cut while
+  mc-backup wrote it, is skipped with a log line. restic reads the archive
+  through `gzip -dc` as `/world.tar`, so unchanged region files deduplicate,
+  which gzip output never does. `--time` is the archive's name, which mc-backup
+  writes in UTC, converted to the box's time zone, so a snapshot lands in the
+  day it was played, not the day it was uploaded. An archive already in the
+  repository is recognized by its `src=<name>` tag.
+- **Each run** starts with `restic unlock`, which removes only locks of a dead
+  process on this machine or older than 30 minutes, so a power cut never blocks
+  the next run. After a run that added a snapshot it runs `forget --prune` and
+  `check --read-data-subset=5%`. Every non-zero exit of restic fails the unit;
+  only "not at home" and a skipped archive do not.
+- **Retention**, a setting in the role: one snapshot per day for 14 days, one
+  per week for three months, one per month for a year:
+  `--keep-within-daily 14d --keep-within-weekly 3m --keep-within-monthly 1y`.
+  Each window reaches back from the newest snapshot, not from today, so weeks
+  without play delete nothing; the first backup after a break prunes what has
+  fallen out. restic ORs the rules, and a snapshot that is the newest of its
+  day and its week counts once. That keeps 14 to 36 snapshots, by how often
+  someone plays. Rejected: `--keep-daily 14 --keep-weekly 13 --keep-monthly 12`,
+  which counts play days rather than calendar spans, so one weekend a month
+  keeps seven weekends of dailies and no monthlies.
+- **At home or not**: the run resolves the NAS name and opens TCP 445 within
+  three seconds, and skips quietly otherwise (`ExecCondition=`). Then the
+  repository itself must answer: restic exits 10 for a path without a
+  repository, and the run never calls `restic init`, so a foreign host under the
+  same name, or an empty mount point, receives nothing. Rejected: comparing the
+  gateway's MAC address, one more private value for a case the repository check
+  already covers.
+- **Triggers**: a timer 15 minutes after boot and an hour after each run. The
+  box travels switched off, so arriving home is a boot, and mc-backup's
+  startup backup is in place by then. Rejected: a NetworkManager dispatcher
+  hook, which only adds the case of a cable plugged into a running box.
+- **One repository per machine** in the NAS share, named after the machine's
+  host name, which is also restic's `--host` on every call, so the snapshots
+  form one group whatever the environment says. The practice VM tests against
+  the real NAS without touching the box's history.
+- **A role of its own, `nas_backup`**, after `minecraft` for
+  `minecraft-machines`, with tag `nas_backup`. With `BACKUP_NAS_SHARE` empty it
+  installs nothing, so a copy of the repository without a NAS keeps the `scp`
+  pull as its only off-box copy.
+- **`.env` beside `ansible.cfg`** (`infrastructure/provisioning/.env`, the only
+  folder the controller VM sees), gitignored, with `.env.example` tracked
+  holding every key with an empty value. The file is required: a missing one
+  stops the run with a message to copy `.env.example`, so a forgotten file
+  never passes for "no NAS". Ansible reads it with the `ansible.builtin.ini`
+  lookup (`type=properties`, `case_sensitive=true`, `interpolation=false`),
+  asserts the keys before it writes anything, and writes the secrets to
+  root-only files on the box with `no_log: true` and `diff: false`. Values are
+  unquoted and use `[A-Za-z0-9._~+/@,:=-]` only, the subset that Ansible's
+  parser, systemd's `EnvironmentFile=` and Compose read alike; passwords come
+  from `openssl rand -hex 32`. Agents never read `.env`. Keys:
+  `BACKUP_NAS_SHARE` (`//<host>/<share>`, the host as its full name
+  `<nas>.fritz.box` or an address, since FRITZ!OS no longer hands out a search
+  domain), `BACKUP_NAS_USER`, `BACKUP_NAS_PASSWORD`, `BACKUP_RESTIC_PASSWORD`.
+- **What else moves to `.env`**: the box's host name (`minecraft.fritz.box` in
+  the production inventory and `ssh.config`) is the next candidate, in its own
+  change after `docs/plans/box_setup.md`, which owns both files. Server
+  settings (heap, view distance, MOTD) stay in `compose.yaml`
+  (`docs/documentation.md` → *Where a piece of information lives*).
+- **On the NAS**, a QNAP TBS-464 with QTS 5.2, done by hand:
+  - A shared folder `Minecraft` of its own, not a subfolder of an existing
+    share, because QTS caps a subfolder's rights at the share's. Its *Network
+    Recycle Bin* off, or `prune` never frees space; its SMB encryption off. No
+    *Microsoft Networking host access* list: the practice VM reaches the NAS
+    from the Windows PC's address.
+  - A local user, not an administrator, read/write on that share only,
+    explicit *Deny* on every share `everyone` can open, application privileges
+    down to Microsoft Networking, and an individual quota of 20 GB, above the
+    *high* estimate in *Risks*. QTS turns quotas on for all users at once, so
+    the all-users quota gets its largest value; administrators are exempt.
+  - The NAS has one thick volume in one storage pool, so a daily snapshot of
+    that volume, kept 14 days, is the safety net against a box that prunes
+    wrongly: the box's account can delete, because `prune` must. The global
+    snapshot settings stay as they are.
+  - The NAS's host name lives only in `.env` (`AGENTS.md` → *Privacy*).
+- **Both copies count** as off the box: the NAS repository at home, the `scp`
+  pull into `.local/backups/` everywhere else (`AGENTS.md` → *Data Safety*,
+  *Agent Autonomy*).
+
+## Facts it rests on
+
+- restic `forget`: rules are ORed, weeks are ISO weeks, the default grouping is
+  host and paths, and the docs name `--keep-within-*` for irregular backups:
+  https://restic.readthedocs.io/en/stable/060_forget.html
+- restic's `--keep-within-*` windows reach back from the newest snapshot
+  (`findLatestTimestamp`), keep the newest snapshot of each calendar day, ISO
+  week or month, and take durations in `y`, `m`, `d`, `h` only (`1w` is
+  rejected): restic `internal/restic/snapshot_policy.go` (`ApplyPolicy`),
+  `internal/restic/duration.go` (`ParseDuration`)
+- `--stdin-from-command` creates no snapshot when the command exits non-zero:
+  https://restic.readthedocs.io/en/stable/040_backup.html (*Reading data from
+  a command*); `--time` is parsed as `2006-01-02 15:04:05` in the process's
+  local zone: restic `cmd/restic/cmd_backup.go` (`runBackup`)
+- restic exit codes 0, 1, 3, 10 (no repository), 11 (locked), 12 (wrong
+  password), 130, for every command that opens a repository:
+  https://restic.readthedocs.io/en/stable/075_scripting.html; an empty
+  repository path gives 10 before anything is written: restic
+  `internal/backend/local/local.go` (`open`)
+- restic acts on stale locks only in `restic unlock`; any other command stops
+  at a foreign exclusive lock: restic `internal/restic/lock.go`
+  (`checkForOtherLocks`, `RemoveStaleLocks`)
+- restic's local backend saves to a temporary file, syncs and renames it:
+  restic `internal/backend/local/local.go` (`Save`). The docs advise against
+  CIFS on older kernels only:
+  https://restic.readthedocs.io/en/stable/030_preparing_a_new_repo.html
+  (*Local*), https://github.com/restic/restic/issues/2659. Losing the password
+  loses the repository (same page).
+- restic 0.18.1 and 0.19.0 fix `--stdin-filename` with a directory (#5324),
+  `forget` ignoring `RESTIC_HOST` (#5325) and a hang of `--stdin-from-command`
+  after a failed upload (#5683): https://github.com/restic/restic/blob/master/CHANGELOG.md.
+  Debian 13 ships 0.18.0 and restic left testing:
+  https://tracker.debian.org/pkg/restic. Release binaries are signed with the
+  key the docs name:
+  https://restic.readthedocs.io/en/stable/020_installation.html (*Official
+  Binaries*)
+- Kernel CIFS without POSIX extensions turns `chmod` into the DOS read-only
+  attribute or drops it, never an error: Linux `fs/smb/client/inode.c`
+  (`cifs_setattr_nounix`); restic 0.18's `chmod` failures (#5342, #5595) came
+  from FUSE mounts: https://github.com/restic/restic/issues/5342
+- The zero-filled writes Borg hit on CIFS lived in writeback code that kernel
+  6.10 replaced with netfs: https://github.com/borgbackup/borg/issues/8409,
+  https://www.spinics.net/lists/linux-cifs/msg34055.html. An open 6.12 bug
+  loses buffered writes on encrypted mounts and reports it to `fsync`:
+  https://lkml.iu.edu/2608.2/05764.html
+- Borg's `--keep-within` counts from now, and its FAQ advises against network
+  filesystems: https://borgbackup.readthedocs.io/en/stable/usage/prune.html,
+  https://borgbackup.readthedocs.io/en/stable/faq.html. Kopia caps every
+  `keep-*` count by a window from the newest snapshot: kopia
+  `snapshot/policy/retention_policy.go`
+- rclone's `serve restic` answered 404 when listing or reading failed until
+  1.66: https://github.com/restic/restic/issues/4612,
+  https://github.com/rclone/rclone/pull/7550; its SMB backend in Debian 13's
+  1.60.1 opens the final name with `O_TRUNC`: rclone `backend/smb/smb.go`
+  (`Object.Update`)
+- `mount.cifs`: `soft` is the default, `cache=none` bypasses the page cache,
+  `echo_interval` defaults to 60 s and reconnect waits twice that,
+  `credentials=` takes `username=` and `password=`:
+  https://manpages.debian.org/trixie/cifs-utils/mount.cifs.8.en.html
+- `ExecCondition=` exit 1 to 254 skips the unit without failing it;
+  `Type=oneshot` has no start timeout:
+  https://manpages.debian.org/trixie/systemd/systemd.service.5.en.html
+- mc-backup holds an exclusive `flock` on `$DEST_DIR/.mc-backup-lock` while it
+  writes an archive and prunes after releasing it, writes the archive under its
+  final name, names it with `TZ`, which defaults to `Etc/UTC`, and has no
+  uncompressed tar: itzg/docker-mc-backup `scripts/opt/backup-loop.sh` (main
+  loop, `tar()`). A shared `flock` on the same inode waits for an exclusive
+  one: https://man7.org/linux/man-pages/man2/flock.2.html
+- QTS caps a subfolder's rights at the share's ("This is a system
+  limitation"): https://www.qnap.com/en/how-to/faq/article/may-i-set-up-read-only-permission-for-the-shared-folder-but-subfolder-as-readwrite;
+  `everyone` holds every local user, and *Deny* beats every other right:
+  https://docs.qnap.com/operating-system/qts/5.2.x/en-us/conflicts-in-shared-folder-permissions-54363A37.html
+- Only QNAP administrators log in over SSH, and SFTP needs SSH:
+  https://docs.qnap.com/operating-system/qts/5.2.x/en-us/configuring-ssh-connections-928DF42B.html
+- QTS quotas are off by default, turned on for all users at once, and an
+  individual quota beats the all-users one:
+  https://docs.qnap.com/operating-system/qts/5.2.x/en-us/quota-conflicts-68B4C873.html;
+  administrators are not restricted:
+  https://www.qnap.com/en-us/how-to/faq/article/why-does-my-user-quota-show-over-limit-or-negative-available-space
+- The TBS-464 has an Intel Celeron N5105 and 8 GB and runs QTS 5.2:
+  https://www.qnap.com/en/product/tbs-464/specs/hardware; with 4 GB or more an
+  Intel NAS keeps 256 snapshots per volume:
+  https://docs.qnap.com/operating-system/qts/5.2.x/en-us/snapshot-storage-limitations-8CFEE707.html
+- QTS snapshots cover a thick or thin volume, never a static one; *Smart
+  Snapshot Space Management* deletes the oldest below 32 GB free:
+  https://docs.qnap.com/operating-system/qts/5.2.x/en-us/snapshot-global-settings-832D81FF.html.
+  On a thick volume, data written after a snapshot grows the snapshot's space
+  by the same size: https://www.qnap.com/en/how-to/faq/article/frequently-asked-questions-about-snapshots
+- QNAP Smart Versioning counts calendar periods:
+  https://www.qnap.com/en/how-to/faq/article/how-does-smart-versioning-work-in-hbs-or-hdp-for-pc-vm
+- A rewritten chunk moves to a new run of sectors in its region file, and the
+  8 KiB header is rewritten with every chunk: Minecraft
+  `net/minecraft/world/level/chunk/storage/RegionFile.java` (`write`), which
+  Paper leaves unchanged. An Overworld chunk takes about 9.8 KiB:
+  https://onlinemo.de/world, linked from
+  https://github.com/pop4959/Chunky/wiki/Pregeneration; a radius of 1,500 is
+  35,721 chunks: Chunky `Selection.java`
+- The `ini` lookup with `type=properties` reads a file without sections through
+  Python's `configparser`, and a missing file fails with an unclear error, so
+  the role tests `is file` first: ansible `lib/ansible/plugins/lookup/ini.py`
+  (`LookupModule.run`); `no_log` drops the diff: ansible
+  `lib/ansible/executor/task_result.py` (`censor_result`)
+- systemd's `EnvironmentFile=` syntax:
+  https://manpages.debian.org/trixie/systemd/systemd.exec.5.en.html (*Environment*)
+- FRITZ!OS 8.50 no longer hands out `fritz.box` as the search domain:
+  https://download.avm.de/fritzbox/fritzbox-7530-ax/other/fritz.os/info_en.txt.
+  `.box` is a delegated top-level domain, so away from a FRITZ!Box the NAS name
+  is asked of public DNS: https://www.iana.org/domains/root/db/box.html
+- An NTLMv2 response is checked against password guesses offline:
+  https://attack.mitre.org/techniques/T1557/001/
+
+## Files it owns
+
+`infrastructure/provisioning/role/nas_backup/` and its play in
+`playbook/site.yml`; `infrastructure/provisioning/.env.example` and the `.env`
+line in `.gitignore`; the mc-backup tag in `role/minecraft/files/compose.yaml`;
+`docs/operations.md` → *Backups*, *Restore* and the rows the role adds to
+*Where Things Live*; `docs/practice_environment.md` → *Setup on Windows*, for
+the `.env` step; `AGENTS.md` → *Data Safety*, *Agent Autonomy* and *Privacy*,
+for the off-box rule and the `.env` rule.
+
+## Steps
+
+- [ ] Read the mc-backup release notes and move the pin to a tag that removes a
+      failed archive (2026.12.1 or later), so the documented restore never
+      unpacks a truncated newest archive.
+- [ ] Write the `nas_backup` role, `.env.example`, the `.gitignore` line, the
+      play and the `.env` step in `docs/practice_environment.md`. On the
+      practice target, an empty `BACKUP_NAS_SHARE` installs nothing and a
+      missing `.env` stops the run with its message.
+- [ ] **Stop for the user, at the NAS**: create the shared folder and the user
+      as decided, and a daily snapshot schedule on the thick volume with
+      *Maximum number of snapshots to keep* 14 and smart snapshots on; fill in
+      `infrastructure/provisioning/.env` from `.env.example`, with both
+      passwords from `openssl rand -hex 32` and the restic password also kept
+      in a password manager.
+- [ ] On the practice target: apply the role, `restic init` by hand, check in
+      `/proc/fs/cifs/DebugData` that the mount negotiated neither POSIX
+      extensions nor encryption, and measure what a snapshot adds (*Added to
+      the repository*) for an unchanged world and after a play session around
+      one spot. Goes on while the session adds under 100 MB, about a third of
+      the world; otherwise stop for the user with the numbers.
+- [ ] On the practice target: a run with the NAS unreachable skips without a
+      failed unit; a run against a share without a repository writes nothing;
+      a truncated archive is skipped; a run killed mid-upload leaves the next
+      run working; a run that adds a snapshot prunes by the policy
+      (`forget --dry-run` first); a second run reports nothing new;
+      `changed=0` on the next playbook run.
+- [ ] Restore on the practice target from the NAS:
+      `restic dump --host <host> latest /world.tar | gzip > backups/world-<time>.tar.gz`,
+      then `docs/operations.md` → *Restore*; list the snapshots from Windows
+      with the release's `restic.exe`.
+- [ ] Write `docs/operations.md` → *Backups* and *Restore* and the
+      `AGENTS.md` rules; delete this plan.
+- [ ] On the box, once `docs/plans/box_setup.md` has applied the `minecraft`
+      role: apply `nas_backup`, `restic init` the box's repository, and check
+      the first snapshot after a boot at home.
+
+## Risks
+
+- Sizes are estimates until the practice measurement. A rewritten chunk moves
+  within its region file, so every region file a player touched is stored
+  almost whole again, about 10 MB each; how many get touched depends on play
+  style:
+
+  | Quantity                          | Low    | Typical | High   |
+  | --------------------------------- | ------ | ------- | ------ |
+  | Overworld after pregeneration     | 280 MB | 360 MB  | 500 MB |
+  | One `tar.gz` backup               | 200 MB | 290 MB  | 430 MB |
+  | One snapshot after 2 h of play    | 10 MB  | 30 MB   | 350 MB |
+  | Repository, 14 to 36 snapshots    | 0.5 GB | 1.3 GB  | 13 GB  |
+  | The same as plain `tar.gz` copies | 3 GB   | 10 GB   | 15 GB  |
+
+  *Typical* is a player building around one base; *high* one exploring the
+  whole pregenerated square every session, which also grows the world past
+  it.
+- mc-backup deletes archives after seven days, so of a trip longer than that
+  only the last seven days reach the NAS; the `scp` pull is the only way to
+  keep the rest. Keeping archives longer risks the 120 GB disk: seven days of
+  heavy play already come to about 24 GB.
+- The box's NAS account can delete, because `prune` must; only the volume's
+  snapshots protect against a box that deletes wrongly, for 14 days.
+- On a thick volume every block changed after a snapshot is kept in the
+  storage pool's free space, for everything on the volume, not only the
+  backups; below 32 GB free in the pool, QTS deletes the oldest snapshots
+  first.
+- Away from home the box asks public DNS for the NAS name, and another home's
+  device of that name or address receives an NTLMv2 login, which a long random
+  password keeps from being cracked.
+- A lost restic password loses every NAS backup; the `.env` on Windows, the
+  root-only copy on the box and the password manager are the only places it
+  lives.
+- A 6.12 report of zero-filled writes on CIFS was never explained; the
+  partial `check` after every snapshot is what would find it.
