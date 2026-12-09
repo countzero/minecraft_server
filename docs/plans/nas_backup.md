@@ -55,8 +55,15 @@ can use it with their own NAS, or with none.
   `rest-server` in a container on the NAS, which avoids the kernel client but
   is a service outside Ansible's reach; SFTP and rsync over SSH, which QTS
   allows administrators only.
-- **mc-backup stays as it is**: archives every two hours while someone plays,
-  seven days on the box, the `scp` pull and the documented restore unchanged.
+- **mc-backup keeps the last 50 archives instead of seven days**
+  (`PRUNE_BACKUPS_COUNT: "50"`, `PRUNE_BACKUPS_DAYS: "0"`). It prunes after
+  every backup, the one at each boot included, so by age a trip loses every
+  day older than a week, travel days with the box switched off counting too,
+  and the first boot at home prunes before the NAS run starts. By count the box
+  keeps eight days of daily play or many sparse weekends, and its disk use has
+  a ceiling of about 15 GB (22 GB with the largest worlds), below today's 24 GB
+  for a week of daily play. Rejected: 30 days, up to 100 GB of the 120 GB disk.
+  The schedule, the `scp` pull and the documented restore stay unchanged.
   Each run lists the archives under a shared `flock` on mc-backup's
   `.mc-backup-lock`, so none still being written is read, and takes the newest
   archive of each day that the repository lacks; the others of that day would
@@ -116,9 +123,9 @@ can use it with their own NAS, or with none.
   `<nas>.fritz.box` or an address, since FRITZ!OS no longer hands out a search
   domain), `BACKUP_NAS_USER`, `BACKUP_NAS_PASSWORD`, `BACKUP_RESTIC_PASSWORD`.
 - **What else moves to `.env`**: the box's host name (`minecraft.fritz.box` in
-  the production inventory and `ssh.config`) is the next candidate, in its own
-  change after `docs/plans/box_setup.md`, which owns both files. Server
-  settings (heap, view distance, MOTD) stay in `compose.yaml`
+  the production inventory and `ssh.config`), as the last step, once
+  `docs/plans/box_setup.md` is done: that plan owns both files until then.
+  Server settings (heap, view distance, MOTD) stay in `compose.yaml`
   (`docs/documentation.md` → *Where a piece of information lives*).
 - **On the NAS**, a QNAP TBS-464 with QTS 5.2, done by hand:
   - A shared folder `Minecraft` of its own, not a subfolder of an existing
@@ -206,7 +213,10 @@ can use it with their own NAS, or with none.
   writes an archive and prunes after releasing it, writes the archive under its
   final name, names it with `TZ`, which defaults to `Etc/UTC`, and has no
   uncompressed tar: itzg/docker-mc-backup `scripts/opt/backup-loop.sh` (main
-  loop, `tar()`). A shared `flock` on the same inode waits for an exclusive
+  loop, `tar()`). It prunes after every backup, by age unless
+  `PRUNE_BACKUPS_DAYS` is 0 and by count when `PRUNE_BACKUPS_COUNT` is set, and
+  since 2026.12.0 counts only regular files, not the `latest` link (same file,
+  `tar()` → `_find_extra_backups`). A shared `flock` on the same inode waits for an exclusive
   one: https://man7.org/linux/man-pages/man2/flock.2.html
 - QTS caps a subfolder's rights at the share's ("This is a system
   limitation"): https://www.qnap.com/en/how-to/faq/article/may-i-set-up-read-only-permission-for-the-shared-folder-but-subfolder-as-readwrite;
@@ -255,17 +265,22 @@ can use it with their own NAS, or with none.
 
 `infrastructure/provisioning/role/nas_backup/` and its play in
 `playbook/site.yml`; `infrastructure/provisioning/.env.example` and the `.env`
-line in `.gitignore`; the mc-backup tag in `role/minecraft/files/compose.yaml`;
+line in `.gitignore`; the mc-backup tag and its prune settings in
+`role/minecraft/files/compose.yaml`;
 `docs/operations.md` → *Backups*, *Restore* and the rows the role adds to
 *Where Things Live*; `docs/practice_environment.md` → *Setup on Windows*, for
 the `.env` step; `AGENTS.md` → *Data Safety*, *Agent Autonomy* and *Privacy*,
-for the off-box rule and the `.env` rule.
+for the off-box rule and the `.env` rule. Once `docs/plans/box_setup.md` is
+deleted, also `infrastructure/provisioning/inventory/production/hosts.yml` and
+the box's entry in `infrastructure/provisioning/ssh.config`, for the host name.
 
 ## Steps
 
 - [ ] Read the mc-backup release notes and move the pin to a tag that removes a
-      failed archive (2026.12.1 or later), so the documented restore never
-      unpacks a truncated newest archive.
+      failed archive and counts only files when pruning (2026.12.1 or later),
+      so the documented restore never unpacks a truncated newest archive; keep
+      the last 50 archives instead of seven days, and say so in
+      `docs/operations.md` → *Backups*.
 - [ ] Write the `nas_backup` role, `.env.example`, the `.gitignore` line, the
       play and the `.env` step in `docs/practice_environment.md`. On the
       practice target, an empty `BACKUP_NAS_SHARE` installs nothing and a
@@ -297,6 +312,9 @@ for the off-box rule and the `.env` rule.
 - [ ] On the box, once `docs/plans/box_setup.md` has applied the `minecraft`
       role: apply `nas_backup`, `restic init` the box's repository, and check
       the first snapshot after a boot at home.
+- [ ] Once `docs/plans/box_setup.md` is done, move the box's host name
+      (`minecraft.fritz.box`) into `.env`; that plan owns the files involved
+      until then.
 
 ## Risks
 
@@ -316,10 +334,8 @@ for the off-box rule and the `.env` rule.
   *Typical* is a player building around one base; *high* one exploring the
   whole pregenerated square every session, which also grows the world past
   it.
-- mc-backup deletes archives after seven days, so of a trip longer than that
-  only the last seven days reach the NAS; the `scp` pull is the only way to
-  keep the rest. Keeping archives longer risks the 120 GB disk: seven days of
-  heavy play already come to about 24 GB.
+- Of a trip with more than 50 backups, about eight days of daily play, only the
+  last 50 reach the NAS; the `scp` pull is the only way to keep the rest.
 - The box's NAS account can delete, because `prune` must; only the volume's
   snapshots protect against a box that deletes wrongly, for 14 days.
 - On a thick volume every block changed after a snapshot is kept in the
