@@ -1,26 +1,74 @@
 # Box Setup
 
-Installs Debian on the box, adds the `network` role and the production
-inventory, and measures and tests the box.
+Installs Debian on the box from a preseeded stick built in `infrastructure/box/`,
+adds the `network` role and the production inventory, and measures and tests the
+box.
 
 ## Goal
 
-The box runs the same playbook as the practice VM, prefers a cable and falls
-back to Wi-Fi, starts the server on its own after power-on, and its limits are
-measured rather than estimated.
+The box is installed without a question and with the answers the practice VM
+gets, runs the same playbook, prefers a cable and falls back to Wi-Fi, starts the
+server on its own after power-on, and its limits are measured rather than
+estimated. The hand install ticked the GNOME desktop, whose login screen
+suspends the box, which then drops off the network.
 
 ## Decisions
 
-- **BIOS**: power on after AC power loss, UEFI boot, Secure Boot off if the
-  Debian stick does not boot; F8 opens the boot menu. No suspend.
-- **Debian 13 netinst over the cable**, hostname `minecraft`, no desktop,
-  *SSH server* and *standard system utilities* (which bring `python3` and
-  `python3-apt` for Ansible), the whole disk. Installed over Wi-Fi, the
-  installer would write the Wi-Fi password into `/etc/network/interfaces`.
+- **BIOS**: power on after AC power loss, UEFI boot, Secure Boot off; F8 opens
+  the boot menu. No suspend. The firmware from 2014 gets no new Secure Boot
+  certificates, so a later shim signed only with Microsoft's 2023 CA could stop
+  the box from booting after an unattended upgrade.
+- **Debian 13 netinst over Wi-Fi, installed unattended from a preseeded
+  stick**, because the box has no cable where it stands and a hand install
+  ticks the GNOME desktop by default: hostname `minecraft`, no desktop,
+  *SSH server* and *standard system utilities*, `python3` and `python3-apt`
+  named for Ansible, the whole internal disk. The installer joins a visible
+  2.4 GHz network on channels 1 to 11 with WPA2, alone or mixed with WPA3 while
+  the FRITZ!Box keeps its compatibility option for older devices on; it cannot
+  join WPA3 alone. It writes the passphrase into `/etc/network/interfaces`,
+  readable by root only, until the `network` role's handover removes that
+  stanza. Rejected: removing the desktop from the hand install, because the
+  desktop brought NetworkManager, which then holds the Wi-Fi.
+- **The stick**: `infrastructure/box/build_stick.ps1` takes the netinst image
+  pinned in `debian-13-amd64.pkr.hcl`, checks its SHA-256, and in a
+  `debian:trixie` container appends the answer files and the Windows public key
+  to both installer initrds (`install.amd/initrd.gz` and
+  `install.amd/gtk/initrd.gz`), rewrites their lines in `md5sum.txt` and
+  repacks with `xorriso … -boot_image any replay` into `.local/sticks/`.
+  Both initrds, because the menu's default *Graphical install* and the BIOS
+  menu's speech-synthesis timeout boot the graphical one; the boot menu stays as
+  Debian ships it. Written with Rufus in DD mode. Rejected: Rufus's ISO mode
+  and its file-adding option, which alter the image or work in ISO mode only;
+  `preseed/url`, which loads only after the network the preseed configures.
+- **One shared answer file**: `infrastructure/box/http/shared.cfg` holds what
+  the practice VM and the box share (locale, tasks, root disabled, the atomic
+  partitioning and its confirmations); `http/preseed.cfg` keeps the VM's own
+  answers (user `vagrant`, `/dev/vda`) and `stick/preseed.cfg` the box's. Both
+  pull it in with `preseed/include`, and the Packer boot line stays. An
+  included file overrides the one including it, so the files never set the same
+  key.
+- **The box's answers**: `debconf/priority critical`, without which the
+  installer stops at its list of Wi-Fi networks; `netcfg/choose_interface auto`,
+  which falls back to the Wi-Fi card when no cable has link; the disk chosen in
+  `partman/early_command` as the first disk udev does not put on USB, leaving
+  the question open when none qualifies; `partman-efi/non_efi_system true` and
+  `grub-installer/force-efi-extra-removable true` for the 2014 firmware;
+  `preseed/late_command` installs the public key for `ansible` (0700, 0600) and
+  `/etc/sudoers.d/ansible` (0440), checked with `visudo -c`.
+- **Secrets from `.env`**: `BOX_WIFI_SSID`, `BOX_WIFI_PASSPHRASE` and
+  `BOX_ANSIBLE_PASSWORD` in `infrastructure/provisioning/.env`, under its
+  character subset. The script hands them to the container through the
+  environment, which writes the Wi-Fi answers and the password's SHA-512 crypt
+  hash into a generated answer file, so only the image in `.local/sticks/` and
+  the stick hold them. The password comes from `openssl rand -hex 8`, whose
+  digits and letters a to f sit on the same keys on a US and a German keyboard.
+  The public key is read at build time, so no key and no user name is tracked.
 - **Root password left empty**, so root is disabled and the first user gets
   `sudo`. That user is named `ansible`, a name that says what logs in and
-  reveals nobody; a sudoers drop-in gives it passwordless `sudo`, because an
-  agent cannot type a password.
+  reveals nobody; the preseed's sudoers drop-in gives it passwordless `sudo`,
+  because an agent cannot type a password. It has a password of its own, so the
+  console stays a way in when the network fails. Rejected: a locked account,
+  which leaves only an `init=/bin/bash` boot.
 - **The box is reached as `minecraft.fritz.box`**: the FRITZ!Box answers for the
   host name the box sends with its DHCP request, for Windows and for the
   controller VM, whose DNS queries go to the host's first DNS server. No hosts
@@ -33,15 +81,18 @@ measured rather than estimated.
   removes the interfaces from `/etc/network/interfaces` that NetworkManager would
   otherwise ignore, and leaves the cable preferred (NetworkManager's default
   route metric 100 for Ethernet, 600 for Wi-Fi). Wi-Fi profiles are added by hand
-  with `nmcli` before a trip and never enter the repository, and the role never
-  removes a connection it did not create. It also turns SSH to key-only
+  with `nmcli` and never enter the repository, and the role never removes a
+  connection it did not create. The Wi-Fi the box runs on is saved as a profile
+  before the handover, which otherwise leaves the box offline until the undo;
+  the passphrase is read with `read -rs`, never typed into a command line. It also turns SSH to key-only
   (`PasswordAuthentication no`), refusing while the `ansible` user has no
   authorized key.
 - **Automatic undo** for every network or SSH change: before applying, the role
   backs up the old configuration and schedules
   `systemd-run --on-active=5min --timer-property=AccuracySec=1s --unit=network-undo`
   to restore it and reboot; after the playbook reconnects it stops
-  `network-undo.timer`.
+  `network-undo.timer`. The undo restores `/etc/network/interfaces` readable
+  by root only, because the installer's copy holds the Wi-Fi passphrase.
 - **SMART baseline** of the 850 EVO before the server runs, and a long self-test.
 - **Portability checks** written as WHEN/THEN, so each passes or fails.
 
@@ -55,10 +106,86 @@ measured rather than estimated.
   `apt-listchanges` on `python3-apt`, while `smartmontools` and `lm-sensors` are
   optional (https://deb.debian.org/debian/dists/trixie/main/binary-amd64/Packages.xz).
 - The netinst image installs non-free firmware it detects (`firmware-iwlwifi`,
-  `firmware-realtek`): https://www.debian.org/releases/trixie/amd64/ch02s02.en.html
+  `firmware-realtek`): https://www.debian.org/releases/trixie/amd64/ch02s02.en.html.
+  The AC 3160 loads `iwlwifi-3160-17.ucode`: linux `iwlwifi/cfg/7000.c`.
+- Debian's images must be written to the stick unchanged; Rufus's ISO mode
+  alters them: https://www.debian.org/releases/trixie/amd64/ch04s03.en.html.
+  Rufus's DD mode writes the image byte for byte, and its installation options
+  are for Windows only: https://github.com/pbatard/rufus/wiki/FAQ, Rufus
+  `src/format.c` (`WriteDrive`).
+- On a machine with enough RAM and disk, tasksel preselects the desktop and
+  GNOME and then leaves *SSH server* unticked: tasksel `tests/desktop`,
+  `tests/server`. GNOME's power plugin suspends after 900 s on mains power, the
+  GDM login screen included, and Debian keeps that default: gnome-settings-daemon
+  `org.gnome.settings-daemon.plugins.power.gschema.xml.in`, gdm3
+  `debian/greeter.dconf-defaults`, https://bugs.debian.org/893964. It does not
+  inside a VM: gnome-settings-daemon `gsd-power-manager.c`.
+- With `network-manager` installed, the installer hands the network to it and
+  leaves `/etc/network/interfaces` with loopback only; without it, ifupdown:
+  netcfg `finish-install.d/55netcfg-copy-config`.
+- The installer loads a `preseed.cfg` at the initrd's root without a boot
+  parameter, before the first question:
+  https://www.debian.org/releases/trixie/amd64/apbs02.en.html. *Install* boots
+  `install.amd/initrd.gz`, *Graphical install*, the default, and the speech
+  entries boot `install.amd/gtk/initrd.gz`, and the BIOS menu starts speech
+  synthesis after 30 seconds: debian-cd `tools/boot/trixie/boot-x86`, the
+  installer's `debian-cd_info.tar.gz` (`gtk.cfg`, `spkgtk.cfg`).
+- An initrd is a series of cpio archives, so one appended with
+  `cpio -H newc -A` is read as well:
+  https://docs.kernel.org/driver-api/early-userspace/buffer-format.html,
+  https://wiki.debian.org/DebianInstaller/Preseed/EditIso. `xorriso
+  -boot_image any replay` keeps the image's El Torito and System Area boot
+  setup: https://www.gnu.org/software/xorriso/man_1_xorriso.html,
+  https://wiki.debian.org/RepackBootableISO
+- `preseed/include` resolves a relative name beside the including file, and the
+  included file's answers override the including one's:
+  https://www.debian.org/releases/trixie/amd64/apbs05.en.html (B.5.3), preseed
+  `preseed.sh` (`preseed_location`).
+- netcfg asks for the Wi-Fi network at priority high even when it is preseeded,
+  so only priority critical skips it: netcfg `wireless.c`
+  (`netcfg_wireless_show_essids`), https://bugs.debian.org/687687. With
+  `choose_interface auto` and no link, it falls back to the wireless card:
+  netcfg `netcfg.c` (`main`), `netcfg-common.c` (`netcfg_get_interface`). The
+  passphrase is a `string` of 8 to 63 characters: netcfg
+  `debian/netcfg-common.templates`, `netcfg.h`. `netcfg/hostname` overrides a
+  name from DHCP: netcfg `dhcp.c` (`netcfg_activate_dhcp`).
+- In UEFI mode the atomic recipe adds an EFI system partition on GPT:
+  partman-auto `recipes-amd64-efi/atomic`, partman-partitioning
+  `lib/disk-label.sh` (`default_disk_label`). partman skips the installer's
+  disk only when the whole disk is mounted on `/cdrom`, which misses a USB
+  stick mounted by partition, and `list-devices disk` lists the stick:
+  partman-auto `lib/auto-shared.sh` (`get_auto_disks`), debian-installer-utils
+  `list-devices-linux`. `partman-efi/non_efi_system` false would install for
+  BIOS: partman-efi `init.d/efi`.
+- `preseed/late_command` runs before the install finishes, with the target at
+  `/target`, and `in-target` runs a command chrooted there:
+  https://www.debian.org/releases/trixie/amd64/apbs05.en.html (B.5.1),
+  debian-installer-utils `in-target`. `passwd/user-password-crypted` takes a
+  crypt hash: https://www.debian.org/releases/trixie/amd64/apbs04.en.html.
+  `visudo -c` without a path also checks the include files' owner and mode:
+  https://manpages.debian.org/trixie/sudo/visudo.8.en.html
+- The installer joins WPA/WPA2-PSK networks
+  (https://www.debian.org/releases/trixie/amd64/ch06s03.en.html) and never sets
+  `key_mgmt`, which wpa_supplicant defaults to `WPA-PSK WPA-EAP`, so no SAE, nor
+  `ieee80211w`, so no PMF: netcfg `wpa.c`. A FRITZ!Box in WPA2/WPA3 mode lets
+  WPA2 devices without PMF join only with its compatibility option on:
+  https://uk.fritz.com/service/knowledge-base/dok/FRITZ-Box-7490/3481_Does-the-FRITZ-Box-support-WPA3.
+  The installer puts `wpasupplicant` on the target: netcfg `netcfg.c`.
+- Without a country, the world regulatory domain lets a client only listen on
+  5 GHz and on channels 12 and 13: wireless-regdb `db.txt`.
 - The installer writes a Wi-Fi passphrase into `/etc/network/interfaces` as
-  `wpa-psk` and makes the file readable by root only: netcfg `write_interface.c`,
-  `finish-install.d/55netcfg-copy-config`.
+  `wpa-psk`, keeps that file for a Wi-Fi install since netcfg 1.182, and makes
+  it readable by root only: netcfg `write_interface.c`, changelog 1.182.
+- NetworkManager saves a profile from `nmcli connection add` to
+  `/etc/NetworkManager/system-connections/` with mode 0600 and autoconnects it
+  once the device is managed:
+  https://manpages.debian.org/trixie/network-manager/nm-settings-nmcli.5.en.html.
+  Its DHCP client ID is the MAC address, while ifupdown's `dhcpcd` sends a DUID,
+  so the router sees a new client after the handover: same page,
+  https://manpages.debian.org/trixie/dhcpcd-base/dhcpcd.conf.5.en.html
+- Shims signed only with Microsoft's 2023 UEFI CA do not boot under Secure
+  Boot on firmware that trusts only the 2011 CA:
+  https://techcommunity.microsoft.com/blog/linuxandopensourceblog/what-it-teams-need-to-know-about-linux-secure-boot-certificates-expiring-in-2026/4530725
 - NetworkManager ignores interfaces listed in `/etc/network/interfaces` while
   `[ifupdown] managed` is false, its default:
   https://manpages.debian.org/trixie/network-manager/NetworkManager.conf.5.en.html
@@ -95,23 +222,39 @@ measured rather than estimated.
 
 ## Files it owns
 
-`infrastructure/provisioning/inventory/production/`, the box entry in
-`infrastructure/provisioning/ssh.config`, `infrastructure/provisioning/role/network/`
-and its line in `playbook/site.yml`, the measurement tables in
-`docs/hardware.md`, the box's sections of `docs/operations.md`, and the box's
-row in `README.md`.
+`infrastructure/box/`, `infrastructure/provisioning/inventory/production/`, the
+box entry in `infrastructure/provisioning/ssh.config`,
+`infrastructure/provisioning/role/network/` and its line in `playbook/site.yml`,
+the measurement tables in `docs/hardware.md`, the box's sections of
+`docs/operations.md`, and the box's row in `README.md`. With the user's consent,
+from `docs/plans/nas_backup.md`: the `BOX_*` keys in
+`infrastructure/provisioning/.env.example` and `docs/practice_environment.md` →
+*Base Box*.
 
 ## Steps
 
-- [ ] **At the box**: BIOS settings; check the thermal pad for leftover film;
-      make the Debian 13 netinst stick.
-- [ ] **At the box**: install Debian as decided, over the cable; log in over SSH
-      from Windows.
+- [x] Make the Debian 13.8 netinst stick: SHA256 checked, Rufus in DD mode.
+- [ ] Split `infrastructure/box/http/preseed.cfg` into `shared.cfg` and the
+      VM's own answers, and update `docs/practice_environment.md` → *Base Box*;
+      build the base box and compare its installed packages
+      (`dpkg-query -W`) with the box `machines.rb` names. A difference stops
+      for the user.
+- [ ] Write `stick/preseed.cfg`, `build_stick.ps1` and the `BOX_*` keys in
+      `.env.example`, and build the image.
+- [ ] Test the image under QEMU with UEFI firmware, attached as a USB disk
+      beside an empty disk, over the wired network: *Graphical install* runs
+      without a question onto the empty disk, and `ansible` logs in with the key
+      and runs `sudo -n true`. The Wi-Fi answers stay untested until the box.
+- [ ] **Stop for the user**: fill in the `BOX_*` keys in `.env`; check that
+      the FRITZ!Box's 2.4 GHz network is visible and its compatibility option
+      on; build the stick and write it with Rufus in DD mode.
+- [ ] **At the box**: BIOS settings; check the thermal pad for leftover film.
+- [ ] **At the box**: boot the stick and wait for the installed system; the
+      hand install holds nothing to keep. `ssh ansible@minecraft.fritz.box`
+      from Windows logs in with the key. Wipe the stick afterwards, as it holds
+      the Wi-Fi passphrase.
 - [ ] **At the FRITZ!Box**: check that it lists the box as `minecraft`, and fix
       its IPv4 address.
-- [ ] Copy the public key from PowerShell, as Windows has no `ssh-copy-id`:
-      `Get-Content $env:USERPROFILE\.ssh\id_ed25519.pub | ssh ansible@minecraft.fritz.box "mkdir -p ~/.ssh && chmod 700 ~/.ssh && cat >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys"`;
-      test it in a second session; add the sudoers drop-in.
 - [ ] Run `ansible-playbook --inventory ./inventory/production --check --diff --tags common`;
       `inventory/production/hosts.yml` and the `ssh.config` entry are written.
 - [ ] Apply the production playbook with `--tags common,docker`; the `common`
@@ -124,8 +267,11 @@ row in `README.md`.
       it handed `eth0` to NetworkManager, kept key-only SSH across a reboot,
       reported `changed=0` on the next run, and its undo restored the old files
       and rebooted when the run skipped the cancel.
-- [ ] **Stop for the user**, with a monitor and keyboard at the box: apply the
-      `network` role over the cable, prove the undo with
+- [ ] Make the undo restore `/etc/network/interfaces` with mode 0600; prove it
+      on the practice target.
+- [ ] **Stop for the user**, with a monitor and keyboard at the box: save the
+      Wi-Fi the box runs on with `nmcli`, apply the `network` role over it, prove
+      the undo with
       `--skip-tags network_cancel_undo` on a run that changes something, and
       check that the FRITZ!Box still lists the box as `minecraft`. On the box
       the handover cuts the playbook's session, which the practice target's
@@ -141,8 +287,8 @@ row in `README.md`.
       (`docs/hardware.md` → *Why This Machine*).
 - [ ] Copy a backup to `.local/backups/` and restore it on the practice VM
       (`docs/operations.md` → *Restore*).
-- [ ] Save a Wi-Fi network on the box with `nmcli`, then run the portability
-      checks below; write the results and the procedure for moving the box into
+- [ ] Run the portability checks below; write the results and the procedures
+      for moving the box and for reinstalling it from the stick into
       `docs/operations.md`; delete this plan.
 
 Portability checks:
@@ -165,8 +311,10 @@ Portability checks:
 
 - On the practice target the network role hands over only `eth0`, while the
   TAP card that carries the playbook stays with ifupdown, so the reconnect
-  after a cut session is first tried on the box; a monitor and keyboard are the
-  fallback if the undo fails.
+  after a cut session is first tried on the box, over Wi-Fi rather than a
+  cable; a monitor and keyboard are the fallback if the undo fails.
+- After the handover NetworkManager asks the FRITZ!Box with another DHCP client
+  ID, so without the fixed IPv4 address the box may come back at a new one.
 - The CPU reached 96 °C in a CPU-only stress test in a 2014 review, so Chunky may
   throttle; MSPT decides, temperatures are recorded.
 - Windows can disable mDNS per network profile, and whether Minecraft on a phone
@@ -181,3 +329,14 @@ Portability checks:
   `--extra-vars ansible_host=…`.
 - If another device on the network is already called `minecraft`, the FRITZ!Box
   gives the box another name; the FRITZ!Box check catches it.
+- The USB test in `partman/early_command` is untested on the box: if udev
+  reports the stick without a USB bus or path and lists it first, the
+  installer targets the stick and fails, rather than touching the internal disk.
+- A Wi-Fi name or passphrase with a character outside `.env`'s subset, a space
+  for instance, does not fit; the build stops, and the choice returns to the
+  user. A wrong passphrase makes the installer ask again in a loop instead of
+  stopping.
+- The image in `.local/sticks/`, the stick, and the installer's log under
+  `/var/log/installer/` (root only) hold the Wi-Fi passphrase in plain text.
+- `xorriso`'s replay may miss boot setup it cannot reproduce; the QEMU test
+  covers UEFI, the box's mode, and not BIOS.
