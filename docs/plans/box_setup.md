@@ -267,7 +267,7 @@ from `docs/plans/nas_backup.md`: the `BOX_*` keys in
       it handed `eth0` to NetworkManager, kept key-only SSH across a reboot,
       reported `changed=0` on the next run, and its undo restored the old files
       and rebooted when the run skipped the cancel.
-- [ ] Make the undo restore `/etc/network/interfaces` with mode 0600; prove it
+- [x] Make the undo restore `/etc/network/interfaces` with mode 0600; prove it
       on the practice target.
 - [ ] **Stop for the user**, with a monitor and keyboard at the box: save the
       Wi-Fi the box runs on with `nmcli`, apply the `network` role over it, prove
