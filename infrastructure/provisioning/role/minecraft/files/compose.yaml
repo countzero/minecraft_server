@@ -42,7 +42,7 @@ services:
       # is a version ID.
       MODRINTH_PROJECTS: |
         chunky:1.5.66
-        geyser:5K5vV97G
+        geyser:TugZO98K
       # Modrinth has no Paper build of Floodgate.
       PLUGINS: https://download.geysermc.org/v2/projects/floodgate/versions/2.2.5/builds/141/downloads/spigot
     tty: true

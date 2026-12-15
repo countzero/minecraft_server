@@ -304,7 +304,7 @@ from `docs/plans/nas_backup.md`: the `BOX_*` keys in
       check that the FRITZ!Box still lists the box as `minecraft`. On the box
       the handover cuts the playbook's session, which the practice target's
       TAP card keeps (`AGENTS.md` → *Agent Autonomy*).
-- [ ] Check the Geyser pin against the current Bedrock release
+- [x] Check the Geyser pin against the current Bedrock release
       (`docs/operations.md` → *Bedrock Updates*), then apply the `minecraft`
       role.
 - [ ] Pregenerate a 1,500-block radius with Chunky; one Java and one Bedrock
