@@ -53,24 +53,24 @@ the first one.
 
 Recorded by `docs/plans/box_setup.md` before the server runs.
 
-| Attribute               | Value |
-| ----------------------- | ----- |
-| 177 Wear_Leveling_Count | -     |
-| 241 Total_LBAs_Written  | -     |
-| Long self-test          | -     |
+| Attribute               | Value                                                     |
+| ----------------------- | --------------------------------------------------------- |
+| 177 Wear_Leveling_Count | Normalized 94, raw 108 (2026-12-15, 3,020 power-on hours) |
+| 241 Total_LBAs_Written  | 23,110,632,485, about 11.8 TB of the rated 75 TBW         |
+| Long self-test          | Completed without error (2026-12-15)                      |
 
 ## Measurements
 
 Recorded by `docs/plans/box_setup.md` with one Java and one Bedrock player
 online.
 
-| Measurement                            | Value |
-| -------------------------------------- | ----- |
-| Chunky, 1,500-block radius: duration   | -     |
-| MSPT, two players exploring            | -     |
-| Server memory, two players exploring   | -     |
-| CPU package temperature, pregeneration | -     |
-| CPU package temperature, play          | -     |
+| Measurement                            | Value                                                     |
+| -------------------------------------- | --------------------------------------------------------- |
+| Chunky, 1,500-block radius: duration   | 27:17 for 35,721 chunks, about 22 chunks/s                |
+| MSPT, two players exploring            | -                                                         |
+| Server memory, two players exploring   | -                                                         |
+| CPU package temperature, pregeneration | Average 55 °C, peak 60 °C, no throttling, 1.6 GHz average |
+| CPU package temperature, play          | -                                                         |
 
 ## Sources
 

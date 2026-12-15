@@ -283,12 +283,12 @@ from `docs/plans/nas_backup.md`: the `BOX_*` keys in
 - [ ] Wipe the stick, as it holds the Wi-Fi passphrase.
 - [ ] **At the FRITZ!Box**: check that it lists the box as `minecraft`, and fix
       its IPv4 address.
-- [ ] Run `ansible-playbook --inventory ./inventory/production --check --diff --tags common`;
+- [x] Run `ansible-playbook --inventory ./inventory/production --check --diff --tags common`;
       `inventory/production/hosts.yml` and the `ssh.config` entry are written.
-- [ ] Apply the production playbook with `--tags common,docker`; the `common`
+- [x] Apply the production playbook with `--tags common,docker`; the `common`
       and `docker` roles already pass on the practice VM
       (`docs/practice_environment.md`).
-- [ ] Record `smartctl --all`, which the `common` role installed, start
+- [x] Record `smartctl --all`, which the `common` role installed, start
       `smartctl --test=long`, and put attributes 177 and 241 and the result in
       `docs/hardware.md`.
 - [x] Write the `network` role with the automatic undo; on the practice target
