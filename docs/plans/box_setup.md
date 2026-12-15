@@ -31,8 +31,9 @@ suspends the box, which then drops off the network.
   desktop brought NetworkManager, which then holds the Wi-Fi.
 - **The stick**: `infrastructure/box/build_stick.ps1` takes the netinst image
   pinned in `debian-13-amd64.pkr.hcl`, checks its SHA-256, and in a
-  `debian:trixie` container appends the answer files and the Windows public key
-  to both installer initrds (`install.amd/initrd.gz` and
+  `debian:trixie` container, which gets its files by `docker cp` because the
+  Docker daemon runs in a VM that sees no folder of this repository, appends
+  the answer files and the Windows public key to both installer initrds (`install.amd/initrd.gz` and
   `install.amd/gtk/initrd.gz`), rewrites their lines in `md5sum.txt` and
   repacks with `xorriso … -boot_image any replay` into `.local/sticks/`.
   Both initrds, because the menu's default *Graphical install* and the BIOS
@@ -49,7 +50,9 @@ suspends the box, which then drops off the network.
   key.
 - **The box's answers**: `debconf/priority critical`, without which the
   installer stops at its list of Wi-Fi networks; `netcfg/choose_interface auto`,
-  which falls back to the Wi-Fi card when no cable has link; the disk chosen in
+  which falls back to the Wi-Fi card when no cable has link;
+  `netcfg/wireless_show_essids manual`, because a preseeded network name counts
+  only when the scan lists it; the disk chosen in
   `partman/early_command` as the first disk udev does not put on USB, leaving
   the question open when none qualifies; `partman-efi/non_efi_system true` and
   `grub-installer/force-efi-extra-removable true` for the 2014 firmware;
@@ -129,7 +132,8 @@ suspends the box, which then drops off the network.
   `install.amd/initrd.gz`, *Graphical install*, the default, and the speech
   entries boot `install.amd/gtk/initrd.gz`, and the BIOS menu starts speech
   synthesis after 30 seconds: debian-cd `tools/boot/trixie/boot-x86`, the
-  installer's `debian-cd_info.tar.gz` (`gtk.cfg`, `spkgtk.cfg`).
+  installer's `debian-cd_info.tar.gz` (`gtk.cfg`, `spkgtk.cfg`). The UEFI menu
+  has no timeout, so it waits for Enter: same files, `grub/grub.cfg`.
 - An initrd is a series of cpio archives, so one appended with
   `cpio -H newc -A` is read as well:
   https://docs.kernel.org/driver-api/early-userspace/buffer-format.html,
@@ -145,7 +149,9 @@ suspends the box, which then drops off the network.
   so only priority critical skips it: netcfg `wireless.c`
   (`netcfg_wireless_show_essids`), https://bugs.debian.org/687687. With
   `choose_interface auto` and no link, it falls back to the wireless card:
-  netcfg `netcfg.c` (`main`), `netcfg-common.c` (`netcfg_get_interface`). The
+  netcfg `netcfg.c` (`main`), `netcfg-common.c` (`netcfg_get_interface`). A
+  preseeded `netcfg/wireless_essid` is taken only when the scan lists it,
+  unless `netcfg/wireless_show_essids` is `manual`: netcfg `wireless.c`. The
   passphrase is a `string` of 8 to 63 characters: netcfg
   `debian/netcfg-common.templates`, `netcfg.h`. `netcfg/hostname` overrides a
   name from DHCP: netcfg `dhcp.c` (`netcfg_activate_dhcp`).
@@ -239,12 +245,13 @@ from `docs/plans/nas_backup.md`: the `BOX_*` keys in
       build the base box and compare its installed packages
       (`dpkg-query -W`) with the box `machines.rb` names. A difference stops
       for the user.
-- [ ] Write `stick/preseed.cfg`, `build_stick.ps1` and the `BOX_*` keys in
+- [x] Write `stick/preseed.cfg`, `build_stick.ps1` and the `BOX_*` keys in
       `.env.example`, and build the image.
-- [ ] Test the image under QEMU with UEFI firmware, attached as a USB disk
+- [x] Test the image under QEMU with UEFI firmware, attached as a USB disk
       beside an empty disk, over the wired network: *Graphical install* runs
       without a question onto the empty disk, and `ansible` logs in with the key
-      and runs `sudo -n true`. The Wi-Fi answers stay untested until the box.
+      and runs `sudo -n true`; `/boot/efi` lands on the empty disk also when the
+      stick sorts before it. The Wi-Fi answers stay untested until the box.
 - [ ] **Stop for the user**: fill in the `BOX_*` keys in `.env`; check that
       the FRITZ!Box's 2.4 GHz network is visible and its compatibility option
       on; build the stick and write it with Rufus in DD mode.
