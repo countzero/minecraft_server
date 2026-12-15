@@ -14,10 +14,13 @@ suspends the box, which then drops off the network.
 
 ## Decisions
 
-- **BIOS**: power on after AC power loss, UEFI boot, Secure Boot off; F8 opens
-  the boot menu. No suspend. The firmware from 2014 gets no new Secure Boot
-  certificates, so a later shim signed only with Microsoft's 2023 CA could stop
-  the box from booting after an unattended upgrade.
+- **BIOS**: power on after AC power loss, *Boot OS Selection* "UEFI Win7",
+  Fast Boot off; the stick starts from *Save & Exit* → *Boot Override*, as F8
+  did not open the boot menu. No suspend. "UEFI Win7" is UEFI with the CSM,
+  under which Linux on these boards also boots without a monitor. The setup
+  shows no Secure Boot item. Rejected: "UEFI Win8", under which Linux on these
+  boards hangs without a monitor; "Legacy only", under which the installer asks
+  for the boot loader's disk.
 - **Debian 13 netinst over Wi-Fi, installed unattended from a preseeded
   stick**, because the box has no cable where it stands and a hand install
   ticks the GNOME desktop by default: hostname `minecraft`, no desktop,
@@ -38,9 +41,12 @@ suspends the box, which then drops off the network.
   repacks with `xorriso … -boot_image any replay` into `.local/sticks/`.
   Both initrds, because the menu's default *Graphical install* and the BIOS
   menu's speech-synthesis timeout boot the graphical one; the boot menu stays as
-  Debian ships it. Written with Rufus in DD mode. Rejected: Rufus's ISO mode
-  and its file-adding option, which alter the image or work in ISO mode only;
-  `preseed/url`, which loads only after the network the preseed configures.
+  Debian ships it. Written with Rufus in ISO mode, partition scheme GPT for
+  UEFI (non CSM), FAT32, as the box's firmware starts that stick in UEFI mode;
+  the answers sit in the initrds, which ISO mode copies unchanged. Rejected:
+  Rufus's DD mode, whose stick the box's firmware starts only in legacy mode;
+  Rufus's file-adding option, which is for Windows only; `preseed/url`, which
+  loads only after the network the preseed configures.
 - **One shared answer file**: `infrastructure/box/http/shared.cfg` holds what
   the practice VM and the box share (locale, tasks, root disabled, the atomic
   partitioning and its confirmations); `http/preseed.cfg` keeps the VM's own
@@ -111,11 +117,23 @@ suspends the box, which then drops off the network.
 - The netinst image installs non-free firmware it detects (`firmware-iwlwifi`,
   `firmware-realtek`): https://www.debian.org/releases/trixie/amd64/ch02s02.en.html.
   The AC 3160 loads `iwlwifi-3160-17.ucode`: linux `iwlwifi/cfg/7000.c`.
-- Debian's images must be written to the stick unchanged; Rufus's ISO mode
-  alters them: https://www.debian.org/releases/trixie/amd64/ch04s03.en.html.
-  Rufus's DD mode writes the image byte for byte, and its installation options
-  are for Windows only: https://github.com/pbatard/rufus/wiki/FAQ, Rufus
-  `src/format.c` (`WriteDrive`).
+- Debian advises writing its images to the stick unchanged:
+  https://www.debian.org/releases/trixie/amd64/ch04s03.en.html. Rufus's DD
+  mode writes the image byte for byte, and its installation options are for
+  Windows only: https://github.com/pbatard/rufus/wiki/FAQ, Rufus
+  `src/format.c` (`WriteDrive`). On the box, the stick written in DD mode got
+  no UEFI entry under *Boot Override*, only "Launch EFI Shell", and started in
+  legacy mode only; written in ISO mode as GPT on FAT32 it started in UEFI
+  mode and installed without a question. An AMI Aptio setup that lists no
+  UEFI entry for a Debian stick written with `dd`:
+  https://superuser.com/questions/1878777/no-boot-option-for-usb-boot-in-aptio-setup-ami-2-22
+- On ZBOX boards of this generation "uEFI Win7" keeps the CSM on, as the manual
+  pairs it with the *Launch Storage OpROM policy* only the CSM has:
+  https://www.manualslib.com/manual/862781/Zotac-Zbox.html?page=28. On AMI
+  boards with the same menu, Linux hung without a monitor under "UEFI Win8" and
+  booted under "UEFI Win7": https://unix.stackexchange.com/questions/794014.
+  ZOTAC names F8 for the boot menu (http://www.zotac.com/lv-ru/faq/how-install-os-zbox-mini-pc,
+  read as a search snippet), which did not react on the box.
 - On a machine with enough RAM and disk, tasksel preselects the desktop and
   GNOME and then leaves *SSH server* unticked: tasksel `tests/desktop`,
   `tests/server`. GNOME's power plugin suspends after 900 s on mains power, the
@@ -252,14 +270,17 @@ from `docs/plans/nas_backup.md`: the `BOX_*` keys in
       without a question onto the empty disk, and `ansible` logs in with the key
       and runs `sudo -n true`; `/boot/efi` lands on the empty disk also when the
       stick sorts before it. The Wi-Fi answers stay untested until the box.
-- [ ] **Stop for the user**: fill in the `BOX_*` keys in `.env`; check that
+- [x] **Stop for the user**: fill in the `BOX_*` keys in `.env`; check that
       the FRITZ!Box's 2.4 GHz network is visible and its compatibility option
-      on; build the stick and write it with Rufus in DD mode.
+      on; build the stick and write it with Rufus in ISO mode as GPT for UEFI
+      (non CSM).
 - [ ] **At the box**: BIOS settings; check the thermal pad for leftover film.
-- [ ] **At the box**: boot the stick and wait for the installed system; the
+- [x] **At the box**: boot the stick, press Enter on *Graphical install*, and
+      wait for the installed system; the
       hand install holds nothing to keep. `ssh ansible@minecraft.fritz.box`
-      from Windows logs in with the key. Wipe the stick afterwards, as it holds
-      the Wi-Fi passphrase.
+      from Windows logs in with the key. The box booted in UEFI mode, from
+      the whole SSD, without a desktop.
+- [ ] Wipe the stick, as it holds the Wi-Fi passphrase.
 - [ ] **At the FRITZ!Box**: check that it lists the box as `minecraft`, and fix
       its IPv4 address.
 - [ ] Run `ansible-playbook --inventory ./inventory/production --check --diff --tags common`;

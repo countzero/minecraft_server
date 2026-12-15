@@ -5,7 +5,8 @@
 # image>: the netinst image pinned in debian-13-amd64.pkr.hcl with
 # stick/preseed.cfg, http/shared.cfg, the Wi-Fi and the password of `ansible`
 # from .env, and the Windows public key appended to both installer initrds
-# (docs/plans/box_setup.md). Rufus writes it in DD mode.
+# (docs/plans/box_setup.md). Rufus writes it in ISO mode as GPT for UEFI (non
+# CSM), as the box's firmware starts it in UEFI mode only that way.
 #
 # The work runs in a debian:trixie container, which gets its files with
 # `docker cp` rather than a bind mount, as the Docker daemon may run in a VM that
@@ -103,4 +104,4 @@ try {
     Remove-Item $staging -Recurse -Force
 }
 
-Write-Host "$output holds the Wi-Fi passphrase; write it with Rufus in DD mode and wipe the stick after the install" -ForegroundColor Green
+Write-Host "$output holds the Wi-Fi passphrase; write it with Rufus in ISO mode as GPT for UEFI (non CSM) and wipe the stick after the install" -ForegroundColor Green

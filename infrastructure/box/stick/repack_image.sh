@@ -41,7 +41,7 @@ for entry in 'initrd.gz install.amd/initrd.gz' 'gtk_initrd.gz install.amd/gtk/in
 done
 
 # replay keeps the image's El Torito and System Area boot setup, so the result
-# still boots by BIOS and UEFI from a stick written byte for byte.
+# boots as the image Debian ships does.
 rm --force out.iso
 xorriso -indev "${iso}" -outdev out.iso \
     -overwrite nondir \
