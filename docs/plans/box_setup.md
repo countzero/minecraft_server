@@ -234,7 +234,7 @@ from `docs/plans/nas_backup.md`: the `BOX_*` keys in
 ## Steps
 
 - [x] Make the Debian 13.8 netinst stick: SHA256 checked, Rufus in DD mode.
-- [ ] Split `infrastructure/box/http/preseed.cfg` into `shared.cfg` and the
+- [x] Split `infrastructure/box/http/preseed.cfg` into `shared.cfg` and the
       VM's own answers, and update `docs/practice_environment.md` → *Base Box*;
       build the base box and compare its installed packages
       (`dpkg-query -W`) with the box `machines.rb` names. A difference stops

@@ -1,7 +1,8 @@
 #
 # The base box of the practice VMs: Debian 13 from the netinst image, installed
-# with the choices the box gets by hand (http/preseed.cfg), built under QEMU
-# with the Windows Hypervisor Platform. build_box.ps1 runs it and packs the box.
+# with the answers the box's stick gets as well (http/shared.cfg), built under
+# QEMU with the Windows Hypervisor Platform. build_box.ps1 runs it and packs the
+# box.
 #
 # @see https://developer.hashicorp.com/packer/integrations/hashicorp/qemu/latest/components/builder/qemu
 #

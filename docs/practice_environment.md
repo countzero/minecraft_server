@@ -121,8 +121,9 @@ session uses the VMs, and every other change runs one role with `--limit` and
 ## Base Box
 
 `infrastructure/box/` builds the base box with Packer from the Debian netinst
-image, with the choices the box is installed with (`http/preseed.cfg`). It
-differs from the box where a VM must:
+image, with the installer answers the box's stick gets as well
+(`http/shared.cfg`); `http/preseed.cfg` adds the VM's own. It differs from the
+box where a VM must:
 
 - the first user is `vagrant`, with Vagrant's insecure keys, which Vagrant
   replaces at the first start, and passwordless `sudo`;
