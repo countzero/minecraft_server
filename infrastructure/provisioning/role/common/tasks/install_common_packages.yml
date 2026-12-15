@@ -1,6 +1,9 @@
 - name: Install the common packages.
   ansible.builtin.apt:
     name:
+      - btop
+      - fastfetch
+      - htop
       - lm-sensors
       - smartmontools
     state: present

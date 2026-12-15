@@ -1,0 +1,9 @@
+- name: Copy the login overview to '/etc/profile.d/fastfetch.sh'.
+  ansible.builtin.copy:
+    src: fastfetch.sh
+    dest: /etc/profile.d/fastfetch.sh
+    owner: root
+    group: root
+    mode: '0644'
+  tags:
+    - common

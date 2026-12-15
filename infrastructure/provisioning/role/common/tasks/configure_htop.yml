@@ -1,0 +1,11 @@
+# htop rewrites a user's own htoprc on every exit, so a copy there would change
+# on every run; it reads /etc/htoprc only while the user has none.
+- name: Copy the htop defaults to '/etc/htoprc'.
+  ansible.builtin.copy:
+    src: htoprc
+    dest: /etc/htoprc
+    owner: root
+    group: root
+    mode: '0644'
+  tags:
+    - common
