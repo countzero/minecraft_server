@@ -30,7 +30,7 @@ services:
       EULA: "TRUE"
       TYPE: PAPER
       VERSION: "26.3"
-      PAPER_BUILD: "249"
+      PAPER_BUILD: "277"
       MEMORY: 4G
       VIEW_DISTANCE: "8"
       SIMULATION_DISTANCE: "6"
