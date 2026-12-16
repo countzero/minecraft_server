@@ -5,16 +5,18 @@
 #
 # Use the following to list all available versions in the repository:
 #
-#     apt-cache policy containerd.io docker-ce docker-ce-cli docker-buildx-plugin docker-compose-plugin
+#     apt-cache policy containerd.io docker-ce docker-ce-cli docker-ce-rootless-extras docker-buildx-plugin docker-compose-plugin
 #
 - name: Install a specific version of the Docker CE packages.
   ansible.builtin.apt:
     name:
-      - containerd.io=2.4.2-3~debian.{{ ansible_distribution_major_version }}~{{ ansible_distribution_release }}
-      - docker-ce=5:29.9.3-1~debian.{{ ansible_distribution_major_version }}~{{ ansible_distribution_release }}
-      - docker-ce-cli=5:29.9.3-1~debian.{{ ansible_distribution_major_version }}~{{ ansible_distribution_release }}
-      - docker-buildx-plugin=0.39.0-1~debian.{{ ansible_distribution_major_version }}~{{ ansible_distribution_release }}
-      - docker-compose-plugin=5.7.1-1~debian.{{ ansible_distribution_major_version }}~{{ ansible_distribution_release }}
+      - containerd.io=2.4.3-1~debian.{{ ansible_distribution_major_version }}~{{ ansible_distribution_release }}
+      - docker-ce=5:29.10.2-1~debian.{{ ansible_distribution_major_version }}~{{ ansible_distribution_release }}
+      - docker-ce-cli=5:29.10.2-1~debian.{{ ansible_distribution_major_version }}~{{ ansible_distribution_release }}
+      # docker-ce recommends it without a version, so apt would take the newest.
+      - docker-ce-rootless-extras=5:29.10.2-1~debian.{{ ansible_distribution_major_version }}~{{ ansible_distribution_release }}
+      - docker-buildx-plugin=0.39.1-1~debian.{{ ansible_distribution_major_version }}~{{ ansible_distribution_release }}
+      - docker-compose-plugin=5.8.1-1~debian.{{ ansible_distribution_major_version }}~{{ ansible_distribution_release }}
     state: present
     # A pin that moved back, or a package an earlier upgrade moved past it.
     allow_downgrade: true
@@ -30,6 +32,7 @@
     - containerd.io
     - docker-ce
     - docker-ce-cli
+    - docker-ce-rootless-extras
     - docker-buildx-plugin
     - docker-compose-plugin
   tags:
