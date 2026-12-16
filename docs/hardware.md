@@ -91,9 +91,28 @@ without the adapter, board, SSD and Wi-Fi.
 
 The average stays below the 50 ms of a 20 TPS tick at 20 bots and grows about
 1.1 ms per bot, but single ticks over 100 ms, a visible stutter, appear from 3
-bots on and reach 120 to 170 ms from 11 bots on. The CPU never throttled, and at 20 bots the Wi-Fi carried 5.9 Mbit/s
-with nothing queued. Bots generate no terrain, build nothing and fight nothing,
-so real players reach these numbers with fewer people online.
+bots on and reach 120 to 170 ms from 11 bots on. The CPU never throttled, and
+at 20 bots the Wi-Fi carried 5.9 Mbit/s with nothing queued. Bots generate no
+terrain, build nothing and fight nothing, so real players reach these numbers
+with fewer people online.
+
+### GC Tuning
+
+The same bots, 10 at a time, for 8 minutes per run, with a GC log and spark's
+tick monitor at 100 ms. Under G1's defaults most ticks over 100 ms contained a
+young collection: G1 may grow the young generation as long as a pause stays
+under 200 ms, while the heap held only 500 to 700 MB of live objects.
+
+| Run                                           | MSPT    | Slowest tick in 10 s, median / p90 | Ticks over 100 ms | GC pauses, longest |
+| --------------------------------------------- | ------- | ---------------------------------- | ----------------- | ------------------ |
+| Build 249, G1 defaults                        | 14.1 ms | 35 / 114 ms                        | 4                 | 14, 113 ms         |
+| Build 249, pause goal 50 ms, compact headers  | 20.0 ms | 56 / 81 ms                         | 2                 | 76, 59 ms          |
+| Build 277, G1 defaults                        | 17.5 ms | 30 / 103 ms                        | 8                 | 18, 101 ms         |
+| Build 277, pause goal 100 ms, compact headers | 16.8 ms | 29 / 68 ms                         | 0                 | 16, 73 ms          |
+
+A goal of 50 ms traded the long pauses for five times as many short ones and a
+higher average; 100 ms kept the count and the average and removed the ticks over
+100 ms. One run of each, so a single tick either way is within the noise.
 
 ## Sources
 

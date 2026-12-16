@@ -32,6 +32,9 @@ services:
       VERSION: "26.3"
       PAPER_BUILD: "277"
       MEMORY: 4G
+      # G1's default pause goal of 200 ms let young collections reach 113 ms on
+      # this CPU, felt as stutters (docs/hardware.md → GC Tuning).
+      JVM_XX_OPTS: "-XX:MaxGCPauseMillis=100 -XX:+UseCompactObjectHeaders"
       VIEW_DISTANCE: "8"
       SIMULATION_DISTANCE: "6"
       # Offline mode would derive every player's UUID from the name, so their
