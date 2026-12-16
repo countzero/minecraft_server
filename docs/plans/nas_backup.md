@@ -339,11 +339,15 @@ the box's entry in `infrastructure/provisioning/ssh.config`, for the host name.
 - [x] Write `docs/operations.md` → *Backups* (how the NAS copy works, how to
       check it after a session) and *Restore* (from the NAS, on the box and
       from Windows) and the `AGENTS.md` rules.
-- [ ] On the box, once `docs/plans/box_setup.md` has applied the `minecraft`
+- [x] On the box, once `docs/plans/box_setup.md` has applied the `minecraft`
       role: apply `nas_backup`, `restic init` the box's repository, and check
       the first snapshot after a boot at home: the short NAS name resolves, and
       the snapshot's time is its archive's name in the box's time zone, which
-      the practice VM, running on UTC, could not show.
+      the practice VM, running on UTC, could not show. The box runs on UTC as
+      well, so the times equal the archive names. The timer's first run, when
+      the role started it, failed for lack of a repository; after `restic init`
+      the first snapshot stored 255 MiB, the next day's 9 MiB, and the check
+      found no errors.
 - [ ] After the first sessions on the box, compare what each snapshot adds
       with the emulated sizes in *Risks*.
 - [ ] Once `docs/plans/box_setup.md` is done, move the box's host name
