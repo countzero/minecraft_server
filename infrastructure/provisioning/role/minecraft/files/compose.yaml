@@ -45,6 +45,9 @@ services:
         geyser:TugZO98K
       # Modrinth has no Paper build of Floodgate.
       PLUGINS: https://download.geysermc.org/v2/projects/floodgate/versions/2.2.5/builds/141/downloads/spigot
+      # The image's process runner kills Java this long after "stop", 60 s by
+      # default, which would cut the world save short of stop_grace_period.
+      STOP_DURATION: "110"
     tty: true
     stdin_open: true
     # Docker's default of 10 s can cut off the world save.

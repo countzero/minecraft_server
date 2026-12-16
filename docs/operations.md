@@ -127,8 +127,8 @@ Commands below run on the box in `/srv/minecraft_server`.
 
 The server and the announcement start at every boot. A shutdown, by pressing
 the power button once or with `sudo systemctl poweroff`, stops the server
-gracefully: it saves the world before the container exits, and Docker waits up
-to three minutes for it. On the practice VM, with no player online, the save
+gracefully: it saves the world before the container exits and has 110 seconds
+for it (`compose.yaml`). On the practice VM, with no player online, the save
 took about one second.
 
 | Task                    | Command                                         |
