@@ -1,0 +1,11 @@
+# The undo the role schedules with systemd-run is transient and gone after a
+# reboot; this one gives the playbook the same five minutes after boot.
+[Unit]
+Description=Run the network undo five minutes after boot while it is pending
+
+[Timer]
+OnBootSec=5min
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,7 @@
+[Unit]
+Description=Restore the network and SSH configuration the network role found
+ConditionPathExists=/var/backups/network_undo/pending
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/network_undo

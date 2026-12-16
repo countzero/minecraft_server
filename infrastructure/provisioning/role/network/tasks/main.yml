@@ -41,7 +41,37 @@
     src: interfaces
     dest: /etc/network/interfaces
   check_mode: true
+  # The installer's copy holds the Wi-Fi passphrase.
+  diff: false
   register: network_interfaces
+  tags:
+    - network
+
+- name: Find whether the box joins a Wi-Fi network through /etc/network/interfaces.
+  ansible.builtin.command: grep --quiet --extended-regexp '^\s*wpa-(ssid|conf)' /etc/network/interfaces
+  register: network_wifi_stanza
+  changed_when: false
+  failed_when: network_wifi_stanza.rc > 1
+  when: network_interfaces.changed
+  tags:
+    - network
+
+- name: Find the connection profiles saved for NetworkManager.
+  ansible.builtin.command: nmcli --get-values TYPE,AUTOCONNECT connection show
+  register: network_profiles
+  changed_when: false
+  when: network_interfaces.changed and network_wifi_stanza.rc == 0
+  tags:
+    - network
+
+# Once the handover removes the installer's stanza, only a saved profile brings
+# the Wi-Fi back, and the undo is the only way back without one.
+- name: Refuse the handover while no Wi-Fi profile connects on its own.
+  ansible.builtin.assert:
+    that:
+      - "'802-11-wireless:yes' in network_profiles.stdout_lines"
+    fail_msg: Save the Wi-Fi the box runs on with nmcli first (docs/plans/box_setup.md).
+  when: network_interfaces.changed and network_wifi_stanza.rc == 0
   tags:
     - network
 
@@ -74,6 +104,7 @@
         dest: /var/backups/network_undo/interfaces
         remote_src: true
         mode: '0600'
+      diff: false
 
     - name: Find the SSH drop-in the undo restores.
       ansible.builtin.stat:
@@ -101,6 +132,32 @@
         owner: root
         group: root
         mode: '0755'
+
+    - name: Copy the undo's boot units to '/etc/systemd/system/'.
+      ansible.builtin.copy:
+        src: "{{ item }}"
+        dest: "/etc/systemd/system/{{ item }}"
+        owner: root
+        group: root
+        mode: '0644'
+      loop:
+        - network-undo-at-boot.service
+        - network-undo-at-boot.timer
+
+    # Enabled, not started: started now, a boot timer elapses at once.
+    - name: Arm the undo for every boot.
+      ansible.builtin.systemd_service:
+        name: network-undo-at-boot.timer
+        daemon_reload: true
+        enabled: true
+
+    - name: Mark the undo as pending.
+      ansible.builtin.copy:
+        content: ''
+        dest: /var/backups/network_undo/pending
+        owner: root
+        group: root
+        mode: '0600'
 
     # A timer fires up to AccuracySec late, one minute by default.
     - name: Schedule the undo in five minutes.
@@ -152,11 +209,13 @@
         group: root
         mode: '0755'
 
+    # The undo still runs if the dropped network cuts off the task's result.
     - name: Hand the interfaces over to NetworkManager.
       ansible.builtin.shell: |
         systemctl reset-failed network-apply.service 2> /dev/null || true
         systemd-run --unit=network-apply /usr/local/sbin/network_apply
       when: network_interfaces.changed
+      ignore_unreachable: true
 
     - name: Reconnect after the handover.
       ansible.builtin.meta: reset_connection
@@ -172,5 +231,20 @@
       ansible.builtin.systemd_service:
         name: network-undo.timer
         state: stopped
+      tags:
+        - network_cancel_undo
+
+    - name: Cancel the undo at the next boot.
+      ansible.builtin.file:
+        path: /var/backups/network_undo/pending
+        state: absent
+      tags:
+        - network_cancel_undo
+
+    # The installer's copy holds the Wi-Fi passphrase.
+    - name: Delete the backup of /etc/network/interfaces.
+      ansible.builtin.file:
+        path: /var/backups/network_undo/interfaces
+        state: absent
       tags:
         - network_cancel_undo

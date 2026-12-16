@@ -6,6 +6,10 @@
 #
 set -euo pipefail
 
+# systemd-run returns once this has started, so the task's result still has to
+# reach the controller before the network goes down.
+sleep 5
+
 for interface in $(awk '$1 == "iface" && $2 != "lo" { print $2 }' /etc/network/interfaces); do
     ifdown --force "${interface}" || true
 done

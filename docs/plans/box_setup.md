@@ -101,7 +101,12 @@ suspends the box, which then drops off the network.
   `systemd-run --on-active=5min --timer-property=AccuracySec=1s --unit=network-undo`
   to restore it and reboot; after the playbook reconnects it stops
   `network-undo.timer`. The undo restores `/etc/network/interfaces` readable
-  by root only, because the installer's copy holds the Wi-Fi passphrase.
+  by root only, because the installer's copy holds the Wi-Fi passphrase. A
+  marker file holds the undo pending, and the enabled
+  `network-undo-at-boot.timer` runs it five minutes after a reboot inside that
+  window, as the transient timer does not survive one; the cancel removes the
+  marker and the backup of the passphrase. The handover refuses to start while
+  the old file joins a Wi-Fi network and no saved profile connects on its own.
 - **SMART baseline** of the 850 EVO before the server runs, and a long self-test.
 - **Portability checks** written as WHEN/THEN, so each passes or fails.
 
