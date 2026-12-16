@@ -173,7 +173,11 @@ a restart.
 ## Backups
 
 The backup container saves the world once at start and then every two hours
-while a player is online, and keeps the newest 50 backups, about 15 GB. The disk
+while a player is online, and keeps the newest 50 backups. With the 1,500-block
+pregeneration an archive holds 270 MB, so 50 take about 13.5 GB; explored land
+adds about 8 MB per 512-block region. The 50 archives must fit in the 94 GB the
+disk has free, which holds until an archive reaches about 1.5 GB, roughly a
+3,500-block radius explored; then `PRUNE_BACKUPS_COUNT` comes down. The disk
 is old, so a backup counts only once a copy sits off the box: in the NAS
 repository at home, or pulled from Windows into the repository's
 `.local/backups/`:
