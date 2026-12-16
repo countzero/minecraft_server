@@ -72,6 +72,29 @@ online.
 | CPU package temperature, pregeneration | Average 55 °C, peak 60 °C, no throttling, 1.6 GHz average |
 | CPU package temperature, play          | -                                                         |
 
+### Load Test
+
+On 2026-12-16, SoulFire 2.10.10 bots joined a copy of the world in offline mode
+from a Windows PC over the box's 2.4 GHz Wi-Fi, one every 2.5 minutes up to 20,
+each asking for a render distance of 8 and walking 20 to 60 blocks every 5 to
+15 seconds inside the pregenerated area. Power is the CPU package from RAPL,
+without the adapter, board, SSD and Wi-Fi.
+
+| Bots | MSPT, 10 s average | Slowest tick in 10 s, 95th percentile | CPU package power | CPU package peak |
+| ---- | ------------------ | ------------------------------------- | ----------------- | ---------------- |
+| 0    | 0.2 ms             | 0.5 ms                                | 2.4 W             | 42 °C            |
+| 1    | 5.5 ms             | 24 ms                                 | 2.8 W             | 44 °C            |
+| 5    | 11.5 ms            | 41 ms                                 | 3.0 W             | 46 °C            |
+| 10   | 16.3 ms            | 61 ms                                 | 3.1 W             | 49 °C            |
+| 15   | 21.5 ms            | 98 ms                                 | 3.4 W             | 50 °C            |
+| 20   | 26.7 ms            | 121 ms                                | 3.7 W             | 53 °C            |
+
+The average stays below the 50 ms of a 20 TPS tick at 20 bots and grows about
+1.1 ms per bot, but single ticks over 100 ms, a visible stutter, appear from 3
+bots on and reach 120 to 170 ms from 11 bots on. The CPU never throttled, and at 20 bots the Wi-Fi carried 5.9 Mbit/s
+with nothing queued. Bots generate no terrain, build nothing and fight nothing,
+so real players reach these numbers with fewer people online.
+
 ## Sources
 
 1. Zotac CI540 nano product page (archived):
