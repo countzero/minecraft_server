@@ -1,0 +1,5 @@
+# The box's host key, compared with `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`
+# on its console (SHA256:+OPcOhcfPzTAlAfpUweD5J9ks+TVG74/LqaMWzt2aQU). A
+# reinstall from the stick generates a new one, which replaces this line only
+# after the same comparison.
+minecraft.fritz.box ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKdI/0TjtjGp1iqdrjlrAMfydlIr7SVxfAY2BLFikJNy
