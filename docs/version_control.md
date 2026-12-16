@@ -122,9 +122,9 @@ gh release create vX.Y.Z --target (git rev-parse origin/main) --title vX.Y.Z --n
 ## Base Box Releases
 
 The practice VMs' base box (`docs/practice_environment.md` → *Base Box*) is
-kept as a release of its own, apart from the server's versions. The
-repository is private, so the release is a copy for its maintainer, not a
-download Vagrant can reach:
+kept as a release of its own, apart from the server's versions. The release
+is a copy to restore the box on another PC; Vagrant takes the box from
+`.local/boxes/` (`machines.rb`), never from the release:
 
 - **Tag** `box-debian-13-amd64-<date>` on the commit whose recipe built the box,
   the date being the one in the box's file name; **title**

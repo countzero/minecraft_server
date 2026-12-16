@@ -137,7 +137,7 @@ box where a VM must:
 SHA-256 in a few minutes, and `vagrant up` takes it from there. A new build
 gets the date in its name, because Vagrant never replaces a box it already has
 under that name; `machines.rb` then takes the new name and checksum. Each build
-`machines.rb` names is kept as a release of the private repository
+`machines.rb` names is kept as a release of the repository
 (`docs/version_control.md` → *Base Box Releases*), from which
 `gh release download box-debian-13-amd64-<date> --dir .local/boxes` restores it
 on another PC instead of a new build.
