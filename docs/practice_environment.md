@@ -116,7 +116,8 @@ session that destroys or provisions them while another tests on them breaks that
 test, so `vagrant destroy` and `vagrant provision` run only when no other
 session uses the VMs, and every other change runs one role with `--limit` and
 `--tags` (*Daily Use*). Every call carries a timeout (`AGENTS.md` →
-*Long-Running Commands*).
+*Long-Running Commands*). The target may reboot itself at 07:30 UTC
+(`docs/operations.md` → *Start and Stop*).
 
 ## Base Box
 

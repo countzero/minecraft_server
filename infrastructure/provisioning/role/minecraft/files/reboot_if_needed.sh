@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Reboots the machine when an update needs it and nothing would be interrupted.
-# A check that fails skips the night.
+# A check that fails skips the day.
 #
 set -euo pipefail
 
@@ -10,11 +10,9 @@ skip() {
     exit 0
 }
 
-NEWEST_KERNEL=$(linux-version list | linux-version sort | tail --lines=1)
-
-if [ ! -f /run/reboot-required ] && [ "$(uname --kernel-release)" = "${NEWEST_KERNEL}" ]; then
-    skip "no update needs one"
-fi
+# Every boot clears the file. Comparing the running kernel with the newest one
+# would reboot every day if the machine kept booting an older one.
+[ -f /run/reboot-required ] || skip "no update needs one"
 
 [ ! -f /var/backups/network_undo/pending ] || skip "a network change is pending"
 
@@ -26,8 +24,11 @@ for UNIT in apt-daily.service apt-daily-upgrade.service nas_backup.service; do
     esac
 done
 
-# The backup container's tar shows up among the host's processes.
-! pgrep --exact tar > /dev/null || skip "a world backup is being written"
+# The backup container's tar shows up among the host's processes. Only status 1
+# says that none runs; a higher one is an error of pgrep itself.
+STATUS=0
+pgrep --exact tar > /dev/null || STATUS=$?
+[ "${STATUS}" -eq 1 ] || skip "a world backup is being written, or pgrep failed"
 
 PLAYERS=$(timeout 30 docker compose --project-directory /srv/minecraft_server exec -T minecraft rcon-cli list) \
     || skip "the server did not answer"

@@ -1,7 +1,8 @@
-# After the update window, 06:00 to 07:00. Not persistent: a box switched on
-# later in the day would reboot while players are joining.
+# After the updates usually start, 06:00 to 07:00; the script skips while one
+# still runs. Not persistent: a box switched on later in the day would reboot
+# while players are joining.
 [Unit]
-Description=Check every night whether an update needs a reboot
+Description=Check every day whether an update needs a reboot
 
 [Timer]
 OnCalendar=*-*-* 07:30 UTC

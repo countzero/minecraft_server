@@ -102,10 +102,14 @@ release notes ask for it.
   ruleset, Docker's included.
 - **A DNS forwarder on the host's loopback**: Docker copies the host's DNS
   servers once, at container start, which at boot can be before the Wi-Fi is
-  up; players then cannot log in and Geyser shuts itself down. Without internet
-  the server keeps restarting until its plugin check gets through. Rejected: a
-  wait at boot, which misses a later change of network; public DNS servers,
-  which some networks block.
+  up; players then cannot log in, and Geyser shuts itself down until the server
+  restarts. Started without internet, the container keeps restarting until its
+  plugin check gets through; if the internet drops between that check and
+  Geyser's start, Bedrock stays off until `docker compose restart minecraft`.
+  Rejected: a wait at boot, which misses a later change of network; public DNS
+  servers, which some networks block.
+- **A reboot only when an update needs it**: every boot writes a world backup,
+  so a daily one would push those of real sessions out of the newest 50.
 
 ## Where Things Live
 
@@ -120,7 +124,7 @@ release notes ask for it.
 | `avahi-daemon.service`                  | Answers for `<hostname>.local`                               |
 | `rcon_guard.service`                    | Loads `rcon_guard.nft` at boot                               |
 | `container_dns.service`                 | Forwards the container's lookups to the network's DNS server |
-| `reboot_if_needed.timer`                | Checks at 07:30 UTC whether an update needs a reboot         |
+| `reboot_if_needed.timer`                | Starts the check whether an update needs a reboot            |
 | `/usr/local/sbin/reboot_if_needed`      | The check that `reboot_if_needed.service` runs               |
 | `nas_backup.timer`                      | Starts the NAS copy after boot and every hour                |
 | `/usr/local/sbin/nas_backup`            | The NAS copy that `nas_backup.service` runs                  |
@@ -134,7 +138,8 @@ Commands below run on the box in `/srv/minecraft_server`.
 
 ## Start and Stop
 
-The server and the announcement start at every boot. A shutdown, by pressing
+The server and the announcement start at every boot; the server needs the
+internet for it (*Why It Looks Like This*). A shutdown, by pressing
 the power button once or with `sudo systemctl poweroff`, stops the server
 gracefully: it saves the world before the container exits and has 110 seconds
 for it (`compose.yaml`). On the practice VM, with no player online, the save
@@ -152,12 +157,12 @@ A server stopped with `docker compose stop` stays stopped across reboots until
 (`AGENTS.md` → *Data Safety*).
 
 Debian's updates install on their own; at 07:30 UTC the box reboots if one of
-them needs it. It skips the night when a player is online, the server does not
-answer, or a backup, an update or a network change is running, and never catches
-up on a night it was switched off.
+them needs it, which Debian marks with `/run/reboot-required`. It skips the day
+when a player is online, the server does not answer, or a backup, an update or a
+network change is running, and never catches up on a day it was switched off. It
+does not wait for Chunky (*Pregenerating the World*).
 `sudo journalctl -u reboot_if_needed.service -n 20 --no-pager` shows what the
-last checks decided. Rejected: a reboot every night, as every boot writes a
-world backup, which would push those of real sessions out of the newest 50.
+last checks decided.
 
 ## Administration
 
