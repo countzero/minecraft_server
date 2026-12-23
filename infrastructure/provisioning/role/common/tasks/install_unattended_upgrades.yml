@@ -31,7 +31,8 @@
   tags:
     - common
 
-# A reboot would stop the server in the middle of a game.
+# A reboot would stop the server in the middle of a game; the minecraft role's
+# reboot_if_needed.timer reboots when nobody plays.
 - name: Configure the automatic updates.
   ansible.builtin.copy:
     dest: /etc/apt/apt.conf.d/52unattended-upgrades-local

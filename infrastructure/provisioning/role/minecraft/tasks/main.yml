@@ -4,3 +4,4 @@
 - ansible.builtin.import_tasks: guard_rcon.yml
 - ansible.builtin.import_tasks: install_lan_announcement.yml
 - ansible.builtin.import_tasks: install_avahi.yml
+- ansible.builtin.import_tasks: install_reboot_check.yml

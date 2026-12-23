@@ -10,6 +10,12 @@
     daemon_reload: true
     state: restarted
 
+- name: Restart the reboot check's timer.
+  ansible.builtin.systemd_service:
+    name: reboot_if_needed.timer
+    daemon_reload: true
+    state: restarted
+
 - name: Reload the RCON rule.
   ansible.builtin.systemd_service:
     name: rcon_guard.service

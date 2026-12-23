@@ -1,0 +1,6 @@
+[Unit]
+Description=Reboot when an update needs it and no player is online
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/reboot_if_needed

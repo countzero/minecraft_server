@@ -120,6 +120,8 @@ release notes ask for it.
 | `avahi-daemon.service`                  | Answers for `<hostname>.local`                               |
 | `rcon_guard.service`                    | Loads `rcon_guard.nft` at boot                               |
 | `container_dns.service`                 | Forwards the container's lookups to the network's DNS server |
+| `reboot_if_needed.timer`                | Checks at 07:30 UTC whether an update needs a reboot         |
+| `/usr/local/sbin/reboot_if_needed`      | The check that `reboot_if_needed.service` runs               |
 | `nas_backup.timer`                      | Starts the NAS copy after boot and every hour                |
 | `/usr/local/sbin/nas_backup`            | The NAS copy that `nas_backup.service` runs                  |
 | `/etc/nas_backup/`                      | The NAS copy's settings and login, written from `.env`       |
@@ -148,6 +150,14 @@ took about one second.
 A server stopped with `docker compose stop` stays stopped across reboots until
 `docker compose start`. Never run `docker compose down --volumes`
 (`AGENTS.md` → *Data Safety*).
+
+Debian's updates install on their own; at 07:30 UTC the box reboots if one of
+them needs it. It skips the night when a player is online, the server does not
+answer, or a backup, an update or a network change is running, and never catches
+up on a night it was switched off.
+`sudo journalctl -u reboot_if_needed.service -n 20 --no-pager` shows what the
+last checks decided. Rejected: a reboot every night, as every boot writes a
+world backup, which would push those of real sessions out of the newest 50.
 
 ## Administration
 
