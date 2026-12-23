@@ -1,0 +1,4 @@
+# The controller's .env, beside ansible.cfg; .env.example lists its keys.
+minecraft_env_file: "{{ playbook_dir | dirname }}/.env"
+
+minecraft_ops: "{{ lookup('ansible.builtin.ini', 'MINECRAFT_OPS', type='properties', file=minecraft_env_file, case_sensitive=true, interpolation=false, default='') | split(',') | map('trim') | reject('equalto', '') | list }}"

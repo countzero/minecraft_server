@@ -1,0 +1,40 @@
+# The ini lookup fails without a clear message when the file is missing.
+- name: Check the controller's .env.
+  ansible.builtin.assert:
+    that:
+      - minecraft_env_file is file
+    fail_msg: "{{ minecraft_env_file }} is missing; copy .env.example beside it and fill it in."
+    quiet: true
+  tags:
+    - minecraft
+
+- name: Check the ops' names in the controller's .env.
+  ansible.builtin.assert:
+    that:
+      - minecraft_ops | reject('match', '^[A-Za-z0-9_]{1,16}$') | list | length == 0
+    fail_msg: "MINECRAFT_OPS needs Java player names separated by commas; see .env.example."
+    quiet: true
+  tags:
+    - minecraft
+
+- name: Read the server's ops.
+  ansible.builtin.slurp:
+    src: /srv/minecraft_server/data/ops.json
+  register: minecraft_ops_file
+  when: minecraft_ops | length > 0
+  tags:
+    - minecraft
+
+# The running server owns ops.json and would overwrite an edit of the file.
+# rcon-cli exits with 0 for an unknown player too, so its answer decides.
+- name: Make the players ops.
+  ansible.builtin.command:
+    cmd: docker compose exec -T minecraft rcon-cli op {{ item }}
+    chdir: /srv/minecraft_server
+  loop: "{{ minecraft_ops }}"
+  when: item | lower not in (minecraft_ops_file.content | b64decode | from_json | map(attribute='name') | map('lower') | list)
+  register: minecraft_op_result
+  changed_when: true
+  failed_when: minecraft_op_result.rc != 0 or 'a server operator' not in minecraft_op_result.stdout
+  tags:
+    - minecraft

@@ -67,8 +67,9 @@ names and addresses are fixed.
   TCP and UDP 19132 (Bedrock, through Geyser); RCON on 25575 stays on loopback
   (`rcon_guard.nft` in the `minecraft` role). Opening another port is the user's
   decision.
-- There is no whitelist and no op: the server is reachable on the local network
-  only, and administration runs through `docker exec <container> rcon-cli`.
+- There is no whitelist: the server is reachable on the local network only. The
+  only ops are the players in `MINECRAFT_OPS` in `.env`; all other
+  administration runs through `docker exec <container> rcon-cli`.
 
 ## Privacy
 

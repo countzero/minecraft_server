@@ -56,10 +56,11 @@ release notes ask for it.
   which is why a tag moves only after reading its release notes.
 - **4 GB heap, view distance 8, simulation distance 6** for an i5-4210Y with
   8 GB: estimates until `docs/hardware.md` → *Measurements* holds MSPT.
-- **No whitelist, no op, no secrets**: the server is reachable on the local
-  network only, and `ONLINE_MODE=true` checks every player against Mojang.
-  Rejected: player names in an Ansible vault, a secret to manage for no threat
-  on a home network.
+- **No whitelist**: the server is reachable on the local network only, and
+  `ONLINE_MODE=true` checks every player against Mojang, so nobody can take an
+  op's name. The ops' names live in the controller's `.env`, as no tracked file
+  holds player names. Rejected: an Ansible vault, a secret to manage for no
+  threat on a home network.
 - **Backups every two hours** with `itzg/mc-backup`, whose 24-hour default would
   never fire during a session. It reads the RCON password the server writes to
   `data/.rcon-cli.env`, so none is configured.
@@ -166,7 +167,12 @@ last checks decided.
 
 ## Administration
 
-There is no op: commands go through RCON inside the container.
+The players in `MINECRAFT_OPS` in the controller's `.env` are ops, who may use
+every command in the game. The `minecraft` role adds them to `data/ops.json` and
+removes nobody: to take the rights away, remove the name from `.env` and run
+`rcon-cli deop <player>` as below.
+
+Everything else goes through RCON inside the container:
 
 ```Shell
 sudo docker compose exec minecraft rcon-cli list
