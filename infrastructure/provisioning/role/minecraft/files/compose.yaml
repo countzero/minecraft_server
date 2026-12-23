@@ -26,6 +26,8 @@ services:
     image: itzg/minecraft-server:2026.12.0-java25
     restart: unless-stopped
     network_mode: host
+    # The forwarder in container_dns.service, which follows the host's network.
+    dns: 127.0.0.153
     environment:
       EULA: "TRUE"
       TYPE: PAPER

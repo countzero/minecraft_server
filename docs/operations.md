@@ -100,6 +100,12 @@ release notes ask for it.
   on every interface, `rcon_guard.nft` drops RCON from anywhere but loopback; it
   has a unit of its own because Debian's `nftables.service` flushes the whole
   ruleset, Docker's included.
+- **A DNS forwarder on the host's loopback**: Docker copies the host's DNS
+  servers once, at container start, which at boot can be before the Wi-Fi is
+  up; players then cannot log in and Geyser shuts itself down. Without internet
+  the server keeps restarting until its plugin check gets through. Rejected: a
+  wait at boot, which misses a later change of network; public DNS servers,
+  which some networks block.
 
 ## Where Things Live
 
@@ -113,6 +119,7 @@ release notes ask for it.
 | `announce_lan_server.service`           | Sends the *LAN* list announcement every 1.5 s                |
 | `avahi-daemon.service`                  | Answers for `<hostname>.local`                               |
 | `rcon_guard.service`                    | Loads `rcon_guard.nft` at boot                               |
+| `container_dns.service`                 | Forwards the container's lookups to the network's DNS server |
 | `nas_backup.timer`                      | Starts the NAS copy after boot and every hour                |
 | `/usr/local/sbin/nas_backup`            | The NAS copy that `nas_backup.service` runs                  |
 | `/etc/nas_backup/`                      | The NAS copy's settings and login, written from `.env`       |

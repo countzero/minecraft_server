@@ -1,3 +1,9 @@
+- name: Restart the DNS forwarder.
+  ansible.builtin.systemd_service:
+    name: container_dns.service
+    daemon_reload: true
+    state: restarted
+
 - name: Restart the LAN announcement.
   ansible.builtin.systemd_service:
     name: announce_lan_server.service

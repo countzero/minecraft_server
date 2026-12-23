@@ -1,0 +1,14 @@
+# Docker copies /etc/resolv.conf into a container once, at its start, so a
+# network that comes up later or changes leaves the server without DNS. This
+# address never changes, and dnsmasq rereads the host's file when it does.
+[Unit]
+Description=Forward the Minecraft server's DNS lookups to the current network
+Before=docker.service
+
+[Service]
+ExecStart=/usr/sbin/dnsmasq --keep-in-foreground --pid-file --user=dnsmasq --listen-address=127.0.0.153 --bind-interfaces --no-hosts --clear-on-reload
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

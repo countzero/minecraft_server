@@ -1,0 +1,28 @@
+# Not the dnsmasq package, whose own service listens on every interface.
+- name: Install the dnsmasq-base package.
+  ansible.builtin.apt:
+    name: dnsmasq-base
+    state: present
+  tags:
+    - minecraft
+
+- name: Copy the DNS forwarder's unit to '/etc/systemd/system/container_dns.service'.
+  ansible.builtin.copy:
+    src: container_dns.service
+    dest: /etc/systemd/system/container_dns.service
+    owner: root
+    group: root
+    mode: '0644'
+  notify:
+    - Restart the DNS forwarder.
+  tags:
+    - minecraft
+
+- name: Start the DNS forwarder at every boot.
+  ansible.builtin.systemd_service:
+    name: container_dns.service
+    daemon_reload: true
+    enabled: true
+    state: started
+  tags:
+    - minecraft

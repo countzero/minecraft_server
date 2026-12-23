@@ -1,3 +1,4 @@
+- ansible.builtin.import_tasks: install_container_dns.yml
 - ansible.builtin.import_tasks: deploy_server.yml
 - ansible.builtin.import_tasks: configure_geyser.yml
 - ansible.builtin.import_tasks: guard_rcon.yml
