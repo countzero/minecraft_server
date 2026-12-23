@@ -3,6 +3,13 @@
 This changelog follows [Common Changelog](https://common-changelog.org) and this
 project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-12-23
+
+_After pulling: name the ops in `MINECRAFT_OPS` in `infrastructure/provisioning/.env` before running the production playbook; without it the server gets none._
+
+### Added
+- Make the players named in `MINECRAFT_OPS` ops on the server ([`4cace5e`](https://github.com/countzero/minecraft_server/commit/4cace5e))
+
 ## [0.3.1] - 2026-12-23
 
 ### Fixed
@@ -55,6 +62,7 @@ _Initial release._
 - Let Bedrock players on phones and tablets join the same world through Geyser and Floodgate ([`6fc481a`](https://github.com/countzero/minecraft_server/commit/6fc481a))
 - Keep RCON on loopback while the server shares the host's network ([`6fc481a`](https://github.com/countzero/minecraft_server/commit/6fc481a))
 
+[0.4.0]: https://github.com/countzero/minecraft_server/releases/tag/v0.4.0
 [0.3.1]: https://github.com/countzero/minecraft_server/releases/tag/v0.3.1
 [0.3.0]: https://github.com/countzero/minecraft_server/releases/tag/v0.3.0
 [0.2.0]: https://github.com/countzero/minecraft_server/releases/tag/v0.2.0
