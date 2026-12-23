@@ -3,6 +3,14 @@
 This changelog follows [Common Changelog](https://common-changelog.org) and this
 project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-23
+
+### Added
+- Reboot the box at 07:30 UTC when an update needs it, no player is online and no backup is running ([`8a92f23`](https://github.com/countzero/minecraft_server/commit/8a92f23))
+
+### Fixed
+- Keep logins and Bedrock working when the network comes up after the server or changes, through a DNS forwarder on the box ([`e1d3319`](https://github.com/countzero/minecraft_server/commit/e1d3319))
+
 ## [0.2.0] - 2026-12-16
 
 _After pulling: destroy practice VMs made under VirtualBox before `vagrant up`, save the box's Wi-Fi with `nmcli` before the `network` role runs, and create each machine's NAS repository once with `restic init` (`docs/operations.md`)._
@@ -42,5 +50,6 @@ _Initial release._
 - Let Bedrock players on phones and tablets join the same world through Geyser and Floodgate ([`6fc481a`](https://github.com/countzero/minecraft_server/commit/6fc481a))
 - Keep RCON on loopback while the server shares the host's network ([`6fc481a`](https://github.com/countzero/minecraft_server/commit/6fc481a))
 
+[0.3.0]: https://github.com/countzero/minecraft_server/releases/tag/v0.3.0
 [0.2.0]: https://github.com/countzero/minecraft_server/releases/tag/v0.2.0
 [0.1.0]: https://github.com/countzero/minecraft_server/releases/tag/v0.1.0
