@@ -3,6 +3,11 @@
 This changelog follows [Common Changelog](https://common-changelog.org) and this
 project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.1] - 2026-12-23
+
+### Fixed
+- Keep the reboot check from rebooting the box every day when it boots an older kernel, and from missing a running backup when its own check fails ([`0e79913`](https://github.com/countzero/minecraft_server/commit/0e79913))
+
 ## [0.3.0] - 2026-12-23
 
 ### Added
@@ -50,6 +55,7 @@ _Initial release._
 - Let Bedrock players on phones and tablets join the same world through Geyser and Floodgate ([`6fc481a`](https://github.com/countzero/minecraft_server/commit/6fc481a))
 - Keep RCON on loopback while the server shares the host's network ([`6fc481a`](https://github.com/countzero/minecraft_server/commit/6fc481a))
 
+[0.3.1]: https://github.com/countzero/minecraft_server/releases/tag/v0.3.1
 [0.3.0]: https://github.com/countzero/minecraft_server/releases/tag/v0.3.0
 [0.2.0]: https://github.com/countzero/minecraft_server/releases/tag/v0.2.0
 [0.1.0]: https://github.com/countzero/minecraft_server/releases/tag/v0.1.0
