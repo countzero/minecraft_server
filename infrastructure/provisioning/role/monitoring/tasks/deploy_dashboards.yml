@@ -71,13 +71,26 @@
     - monitoring
 
 # The file asks for its data source at a manual import, which provisioning skips.
-- name: Point TickScope's dashboard at VictoriaMetrics.
+# The Folia panels never have data on Paper, and two others only while someone
+# plays. Grafana puts a panel into the row before it in the list, hence the sort.
+- name: Fit TickScope's dashboard to this server.
   ansible.builtin.copy:
-    content: "{{ monitoring_tickscope_dashboard.content | b64decode | replace('${DS_PROMETHEUS}', 'victoriametrics') }}"
+    content: "{{ dashboard | combine({'panels': (others + need_players) | sort(attribute='gridPos.y')}) | to_nice_json }}"
     dest: /srv/monitoring/grafana/dashboards/tickscope.json
     owner: root
     group: root
     mode: '0644'
+  vars:
+    dashboard: "{{ monitoring_tickscope_dashboard.content | b64decode | replace('${DS_PROMETHEUS}', 'victoriametrics') | from_json }}"
+    need_players_titles:
+      - Ping
+      - Top entity types
+    need_players: >-
+      {{ dashboard.panels | selectattr('title', 'in', need_players_titles)
+      | map('combine', {'fieldConfig': {'defaults': {'noValue': 'Nobody online'}}}, recursive=True) | list }}
+    others: >-
+      {{ dashboard.panels | rejectattr('title', 'in', need_players_titles)
+      | rejectattr('title', 'search', 'Folia') | list }}
   notify:
     - Restart the dashboards.
   tags:
