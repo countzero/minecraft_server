@@ -3,6 +3,11 @@
 This changelog follows [Common Changelog](https://common-changelog.org) and this
 project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.1] - 2026-12-24
+
+### Fixed
+- Remove the game details' tiles that never have data on Paper, and say "Nobody online" on those that need a player ([`706931f`](https://github.com/countzero/minecraft_server/commit/706931f))
+
 ## [0.5.0] - 2026-12-24
 
 ### Added
@@ -67,6 +72,7 @@ _Initial release._
 - Let Bedrock players on phones and tablets join the same world through Geyser and Floodgate ([`6fc481a`](https://github.com/countzero/minecraft_server/commit/6fc481a))
 - Keep RCON on loopback while the server shares the host's network ([`6fc481a`](https://github.com/countzero/minecraft_server/commit/6fc481a))
 
+[0.5.1]: https://github.com/countzero/minecraft_server/releases/tag/v0.5.1
 [0.5.0]: https://github.com/countzero/minecraft_server/releases/tag/v0.5.0
 [0.4.0]: https://github.com/countzero/minecraft_server/releases/tag/v0.4.0
 [0.3.1]: https://github.com/countzero/minecraft_server/releases/tag/v0.3.1
