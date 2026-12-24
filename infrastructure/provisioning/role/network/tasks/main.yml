@@ -2,7 +2,8 @@
 # nmcli: NetworkManager gives Ethernet a lower route metric than Wi-Fi. Every
 # change to the network or to SSH can cut the playbook off from the box, so it
 # runs behind an undo that restores the old files and reboots unless the
-# playbook reconnects within five minutes (docs/plans/box_setup.md).
+# playbook reconnects within five minutes (docs/operations.md →
+# *Installing the Box*).
 
 - name: Install NetworkManager.
   ansible.builtin.apt:
@@ -70,7 +71,7 @@
   ansible.builtin.assert:
     that:
       - "'802-11-wireless:yes' in network_profiles.stdout_lines"
-    fail_msg: Save the Wi-Fi the box runs on with nmcli first (docs/plans/box_setup.md).
+    fail_msg: Save the Wi-Fi the box runs on with nmcli first (docs/operations.md, Installing the Box).
   when: network_interfaces.changed and network_wifi_stanza.rc == 0
   tags:
     - network

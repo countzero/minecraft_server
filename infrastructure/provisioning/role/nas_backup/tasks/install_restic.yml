@@ -19,7 +19,7 @@
     - nas_backup
 
 # Debian's restic is older and never gets the fixes the backup relies on
-# (docs/plans/nas_backup.md).
+# (docs/operations.md → *Why It Looks Like This*).
 - name: Download restic {{ nas_backup_restic_version }}.
   ansible.builtin.get_url:
     url: "https://github.com/restic/restic/releases/download/v{{ nas_backup_restic_version }}/restic_{{ nas_backup_restic_version }}_linux_amd64.bz2"

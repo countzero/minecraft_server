@@ -51,7 +51,7 @@ the first one.
 
 ## SSD Health
 
-Recorded by `docs/plans/box_setup.md` before the server runs.
+Recorded before the server first ran.
 
 | Attribute               | Value                                                     |
 | ----------------------- | --------------------------------------------------------- |
@@ -61,8 +61,8 @@ Recorded by `docs/plans/box_setup.md` before the server runs.
 
 ## Measurements
 
-Recorded by `docs/plans/box_setup.md` with one Java and one Bedrock player
-online.
+A dash marks what has not been measured yet; the dashboards record it when two
+players explore (`docs/operations.md` → *Dashboards*).
 
 | Measurement                            | Value                                                     |
 | -------------------------------------- | --------------------------------------------------------- |

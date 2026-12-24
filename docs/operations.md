@@ -11,6 +11,7 @@ server, or helping a player join.
 - [Administration](#administration)
 - [Dashboards](#dashboards)
 - [Pregenerating the World](#pregenerating-the-world)
+- [Installing the Box](#installing-the-box)
 - [Backups](#backups): [The NAS Copy](#the-nas-copy), [Checking the NAS Copy](#checking-the-nas-copy)
 - [Restore](#restore): [From the Box's Archives](#from-the-boxs-archives), [From the NAS](#from-the-nas), [From Windows](#from-windows)
 
@@ -240,6 +241,39 @@ sudo docker compose exec minecraft rcon-cli chunky progress
 
 `chunky pause` and `chunky continue` interrupt and resume it; progress survives
 a restart.
+
+## Installing the Box
+
+For a reinstall or a replacement. It erases the box's internal disk, so a
+backup must sit off the box first (*Backups*).
+
+1. **BIOS**: power on after AC power loss, *Boot OS Selection* "UEFI Win7", Fast
+   Boot off. Linux on boards like this one hangs without a monitor under "UEFI
+   Win8".
+2. **Stick**: fill in the `BOX_*` keys in the controller's `.env` and run
+   `infrastructure/box/build_stick.ps1`. Write the image from `.local/sticks/`
+   with Rufus in ISO mode, GPT, UEFI (non CSM), FAT32; in DD mode the box starts
+   it in legacy mode only. The installer joins a visible 2.4 GHz network with
+   WPA2, not WPA3 alone.
+3. **Install**: start the stick from *Save & Exit* → *Boot Override* and press
+   Enter on *Graphical install*; it asks nothing. Then wipe the stick and delete
+   the image: both hold the Wi-Fi passphrase in plain text.
+4. **Router**: let the FRITZ!Box always give the box the same IPv4 address.
+   Check it again after step 5, as NetworkManager sends another DHCP client ID.
+5. **Network**: with a monitor and keyboard at the box, install
+   `network-manager` and save the Wi-Fi as a profile with `nmcli`, reading the
+   passphrase with `read -rs`; the `network` role refuses to run without one.
+   The role then prefers the cable, falls back to Wi-Fi and turns SSH to
+   key-only. If the playbook does not reconnect within five minutes, the box
+   restores its old files and reboots. `--skip-tags network_cancel_undo` on a
+   run that changes something proves that.
+6. **Server**: run the rest of the production playbook, create the NAS
+   repository if the machine is new (*The NAS Copy*), and restore the world
+   (*Restore*).
+
+Step 5 has not been done on the current box (2026-12-24): it runs on the
+installer's Wi-Fi setup, SSH still accepts passwords, and a production run
+without `--tags` stops at the `network` role.
 
 ## Backups
 

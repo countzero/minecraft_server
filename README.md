@@ -15,6 +15,5 @@ two players. It travels: plug it into power and a network, switch it on, and joi
 ## Status
 
 The server runs on the box; changes are tested on a practice VM first
-(`docs/practice_environment.md`), and what is left of the box's setup is a plan
-in `docs/plans/`. `docs/operations.md` covers the running server, and
-`AGENTS.md` holds the rules every session follows.
+(`docs/practice_environment.md`). `docs/operations.md` covers the running
+server, and `AGENTS.md` holds the rules every session follows.
