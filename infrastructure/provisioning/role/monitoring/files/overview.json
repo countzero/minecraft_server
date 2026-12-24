@@ -1,0 +1,187 @@
+{
+  "uid": "overview",
+  "title": "Minecraft Server",
+  "timezone": "browser",
+  "editable": false,
+  "graphTooltip": 1,
+  "refresh": "1m",
+  "schemaVersion": 41,
+  "time": { "from": "now-24h", "to": "now" },
+  "links": [
+    { "title": "Game details", "type": "link", "icon": "dashboard", "url": "/d/tickscope", "keepTime": true }
+  ],
+  "panels": [
+    {
+      "id": 1, "type": "stat", "title": "Can I play?",
+      "gridPos": { "x": 0, "y": 0, "w": 8, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+      "targets": [
+        { "refId": "A", "instant": true, "expr": "max(minecraft_up{edition=\"java\"})", "legendFormat": "Java" },
+        { "refId": "B", "instant": true, "expr": "max(minecraft_up{edition=\"bedrock\"})", "legendFormat": "Bedrock" }
+      ],
+      "options": { "colorMode": "value", "graphMode": "none", "textMode": "value_and_name", "orientation": "vertical" },
+      "fieldConfig": { "defaults": {
+        "noValue": "Unknown",
+        "mappings": [ { "type": "value", "options": { "0": { "text": "Offline", "color": "red" }, "1": { "text": "Online", "color": "blue" } } } ]
+      }, "overrides": [] }
+    },
+    {
+      "id": 2, "type": "stat", "title": "Players online",
+      "gridPos": { "x": 8, "y": 0, "w": 4, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+      "targets": [ { "refId": "A", "expr": "sum(minecraft_players_online)" } ],
+      "options": { "colorMode": "none", "graphMode": "area" },
+      "fieldConfig": { "defaults": { "decimals": 0, "min": 0, "noValue": "Unknown" }, "overrides": [] }
+    },
+    {
+      "id": 3, "type": "stat", "title": "Stutters, last hour",
+      "description": "Game steps (ticks) that took longer than 100 ms.",
+      "gridPos": { "x": 12, "y": 0, "w": 4, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+      "targets": [ { "refId": "A", "instant": true, "expr": "sum(increase(mc_tick_time_seconds_count[1h])) - sum(increase(mc_tick_time_seconds_bucket{le=\"0.1\"}[1h]))" } ],
+      "options": { "colorMode": "value", "graphMode": "none" },
+      "fieldConfig": { "defaults": { "decimals": 0, "noValue": "Server off", "thresholds": { "mode": "absolute", "steps": [ { "color": "text", "value": null }, { "color": "orange", "value": 20 } ] } }, "overrides": [] }
+    },
+    {
+      "id": 4, "type": "stat", "title": "CPU temperature",
+      "description": "The CPU slows itself down at 100 °C.",
+      "gridPos": { "x": 16, "y": 0, "w": 4, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+      "targets": [ { "refId": "A", "expr": "max(node_hwmon_temp_celsius * on(chip) group_left() node_hwmon_chip_names{chip_name=\"coretemp\"})" } ],
+      "options": { "colorMode": "value", "graphMode": "area" },
+      "fieldConfig": { "defaults": { "unit": "celsius", "decimals": 0, "noValue": "No sensor", "thresholds": { "mode": "absolute", "steps": [ { "color": "text", "value": null }, { "color": "orange", "value": 80 }, { "color": "red", "value": 95 } ] } }, "overrides": [] }
+    },
+    {
+      "id": 5, "type": "stat", "title": "Failed services",
+      "description": "Includes the copy of the backups to the NAS.",
+      "gridPos": { "x": 20, "y": 0, "w": 4, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+      "targets": [ { "refId": "A", "instant": true, "expr": "sum(node_systemd_unit_state{state=\"failed\"})", "legendFormat": "failed" } ],
+      "options": { "colorMode": "value", "graphMode": "none" },
+      "fieldConfig": { "defaults": { "decimals": 0, "noValue": "Unknown", "thresholds": { "mode": "absolute", "steps": [ { "color": "text", "value": null }, { "color": "red", "value": 1 } ] } }, "overrides": [] }
+    },
+    {
+      "id": 6, "type": "state-timeline", "title": "Who was playing?",
+      "description": "A gap in the server's row means the box was switched off.",
+      "gridPos": { "x": 0, "y": 4, "w": 16, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+      "interval": "1m",
+      "targets": [
+        { "refId": "A", "expr": "max(max_over_time(minecraft_up{edition=\"java\"}[$__interval]))", "legendFormat": "Server" },
+        { "refId": "B", "expr": "max by (player, edition) (max_over_time(minecraft_player_online[$__interval])) * 2", "legendFormat": "{{player}} ({{edition}})" }
+      ],
+      "options": { "showValue": "never", "mergeValues": true, "rowHeight": 0.7, "legend": { "showLegend": false } },
+      "fieldConfig": { "defaults": {
+        "custom": { "fillOpacity": 80, "lineWidth": 0 },
+        "mappings": [ { "type": "value", "options": { "0": { "text": "Offline", "color": "red" }, "1": { "text": "Online", "color": "#8e8e8e" }, "2": { "text": "Playing", "color": "blue" } } } ]
+      }, "overrides": [] }
+    },
+    {
+      "id": 7, "type": "bargauge", "title": "How long did they play?",
+      "description": "In the time range selected at the top.",
+      "gridPos": { "x": 16, "y": 4, "w": 8, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+      "targets": [ { "refId": "A", "instant": true, "expr": "sort_desc(sum by (player, edition) (count_over_time(minecraft_player_online[$__range])) * 15)", "legendFormat": "{{player}} ({{edition}})" } ],
+      "options": { "orientation": "horizontal", "displayMode": "basic", "valueMode": "text", "namePlacement": "top", "showUnfilled": false },
+      "fieldConfig": { "defaults": { "unit": "dtdurations", "decimals": 1, "min": 0, "noValue": "Nobody", "color": { "mode": "fixed", "fixedColor": "blue" } }, "overrides": [] }
+    },
+    {
+      "id": 8, "type": "timeseries", "title": "Does the game stutter?",
+      "description": "Game steps (ticks) per interval that took longer than their 50 ms. Over 100 ms is visible.",
+      "gridPos": { "x": 0, "y": 11, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+      "interval": "1m",
+      "targets": [
+        { "refId": "A", "expr": "sum(increase(mc_tick_time_seconds_count[$__interval])) - sum(increase(mc_tick_time_seconds_bucket{le=\"0.05\"}[$__interval]))", "legendFormat": "over 50 ms" },
+        { "refId": "B", "expr": "sum(increase(mc_tick_time_seconds_count[$__interval])) - sum(increase(mc_tick_time_seconds_bucket{le=\"0.1\"}[$__interval]))", "legendFormat": "over 100 ms" }
+      ],
+      "fieldConfig": { "defaults": { "min": 0, "decimals": 0, "custom": { "drawStyle": "bars", "fillOpacity": 80, "lineWidth": 0, "axisSoftMax": 5 } }, "overrides": [
+        { "matcher": { "id": "byName", "options": "over 50 ms" }, "properties": [ { "id": "color", "value": { "mode": "fixed", "fixedColor": "#8e8e8e" } } ] },
+        { "matcher": { "id": "byName", "options": "over 100 ms" }, "properties": [ { "id": "color", "value": { "mode": "fixed", "fixedColor": "orange" } } ] }
+      ] }
+    },
+    {
+      "id": 9, "type": "timeseries", "title": "How long does a game step take?",
+      "description": "Above the 50 ms line the server falls behind.",
+      "gridPos": { "x": 12, "y": 11, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+      "interval": "1m",
+      "targets": [
+        { "refId": "A", "expr": "max(max_over_time(mc_tick_duration_seconds{statistic=\"max\"}[$__interval]))", "legendFormat": "slowest" },
+        { "refId": "B", "expr": "max(max_over_time(mc_tick_duration_seconds{statistic=\"p95\"}[$__interval]))", "legendFormat": "95% are faster than" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "s", "min": 0, "custom": { "axisSoftMax": 0.06, "thresholdsStyle": { "mode": "dashed" } }, "thresholds": { "mode": "absolute", "steps": [ { "color": "transparent", "value": null }, { "color": "orange", "value": 0.05 } ] } }, "overrides": [
+        { "matcher": { "id": "byName", "options": "slowest" }, "properties": [ { "id": "color", "value": { "mode": "fixed", "fixedColor": "#8e8e8e" } } ] },
+        { "matcher": { "id": "byName", "options": "95% are faster than" }, "properties": [ { "id": "color", "value": { "mode": "fixed", "fixedColor": "blue" } } ] }
+      ] }
+    },
+    {
+      "id": 10, "type": "row", "title": "The box", "collapsed": false,
+      "gridPos": { "x": 0, "y": 19, "w": 24, "h": 1 },
+      "panels": []
+    },
+    {
+      "id": 11, "type": "timeseries", "title": "CPU",
+      "description": "Minecraft's main loop runs on one thread, so the busiest one matters more than the average.",
+      "gridPos": { "x": 0, "y": 20, "w": 8, "h": 6 },
+      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+      "targets": [
+        { "refId": "A", "expr": "1 - avg(rate(node_cpu_seconds_total{mode=\"idle\"}[$__rate_interval]))", "legendFormat": "all threads" },
+        { "refId": "B", "expr": "max(1 - rate(node_cpu_seconds_total{mode=\"idle\"}[$__rate_interval]))", "legendFormat": "busiest thread" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "max": 1 }, "overrides": [
+        { "matcher": { "id": "byName", "options": "all threads" }, "properties": [ { "id": "color", "value": { "mode": "fixed", "fixedColor": "blue" } } ] },
+        { "matcher": { "id": "byName", "options": "busiest thread" }, "properties": [ { "id": "color", "value": { "mode": "fixed", "fixedColor": "#8e8e8e" } } ] }
+      ] }
+    },
+    {
+      "id": 12, "type": "timeseries", "title": "Memory",
+      "gridPos": { "x": 8, "y": 20, "w": 8, "h": 6 },
+      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+      "targets": [
+        { "refId": "A", "expr": "node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes", "legendFormat": "in use" },
+        { "refId": "B", "expr": "node_memory_MemTotal_bytes", "legendFormat": "installed" },
+        { "refId": "C", "expr": "node_memory_SwapTotal_bytes - node_memory_SwapFree_bytes", "legendFormat": "moved to disk (swap)" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "bytes", "min": 0 }, "overrides": [
+        { "matcher": { "id": "byName", "options": "in use" }, "properties": [ { "id": "color", "value": { "mode": "fixed", "fixedColor": "blue" } } ] },
+        { "matcher": { "id": "byName", "options": "installed" }, "properties": [ { "id": "color", "value": { "mode": "fixed", "fixedColor": "#8e8e8e" } }, { "id": "custom.lineStyle", "value": { "fill": "dash", "dash": [ 8, 8 ] } } ] },
+        { "matcher": { "id": "byName", "options": "moved to disk (swap)" }, "properties": [ { "id": "color", "value": { "mode": "fixed", "fixedColor": "orange" } } ] }
+      ] }
+    },
+    {
+      "id": 13, "type": "timeseries", "title": "Free disk space",
+      "gridPos": { "x": 16, "y": 20, "w": 8, "h": 6 },
+      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+      "targets": [
+        { "refId": "A", "expr": "node_filesystem_avail_bytes{mountpoint=\"/\"}", "legendFormat": "free" },
+        { "refId": "B", "expr": "node_filesystem_size_bytes{mountpoint=\"/\"}", "legendFormat": "disk size" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "bytes", "min": 0 }, "overrides": [
+        { "matcher": { "id": "byName", "options": "free" }, "properties": [ { "id": "color", "value": { "mode": "fixed", "fixedColor": "blue" } } ] },
+        { "matcher": { "id": "byName", "options": "disk size" }, "properties": [ { "id": "color", "value": { "mode": "fixed", "fixedColor": "#8e8e8e" } }, { "id": "custom.lineStyle", "value": { "fill": "dash", "dash": [ 8, 8 ] } } ] }
+      ] }
+    },
+    {
+      "id": 14, "type": "timeseries", "title": "Network",
+      "gridPos": { "x": 0, "y": 26, "w": 12, "h": 6 },
+      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+      "targets": [
+        { "refId": "A", "expr": "sum(rate(node_network_receive_bytes_total{device!~\"lo|docker.*|br-.*|veth.*\"}[$__rate_interval])) * 8", "legendFormat": "received" },
+        { "refId": "B", "expr": "sum(rate(node_network_transmit_bytes_total{device!~\"lo|docker.*|br-.*|veth.*\"}[$__rate_interval])) * 8", "legendFormat": "sent" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "bps", "min": 0 }, "overrides": [
+        { "matcher": { "id": "byName", "options": "received" }, "properties": [ { "id": "color", "value": { "mode": "fixed", "fixedColor": "#8e8e8e" } } ] },
+        { "matcher": { "id": "byName", "options": "sent" }, "properties": [ { "id": "color", "value": { "mode": "fixed", "fixedColor": "blue" } } ] }
+      ] }
+    },
+    {
+      "id": 15, "type": "timeseries", "title": "Written to the SSD",
+      "gridPos": { "x": 12, "y": 26, "w": 12, "h": 6 },
+      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+      "targets": [ { "refId": "A", "expr": "sum(rate(node_disk_written_bytes_total{device=~\"sd.|vd.\"}[$__rate_interval]))", "legendFormat": "written" } ],
+      "options": { "legend": { "showLegend": false } },
+      "fieldConfig": { "defaults": { "unit": "Bps", "min": 0, "color": { "mode": "fixed", "fixedColor": "blue" } }, "overrides": [] }
+    }
+  ]
+}

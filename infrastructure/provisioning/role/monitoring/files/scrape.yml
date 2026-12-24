@@ -1,0 +1,16 @@
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+
+  # The machine, and what minecraft_players.sh writes for it.
+  - job_name: node
+    static_configs:
+      - targets:
+          - 127.0.0.1:9100
+
+  # The TickScope plugin inside the Minecraft server.
+  - job_name: tickscope
+    static_configs:
+      - targets:
+          - 127.0.0.1:9101

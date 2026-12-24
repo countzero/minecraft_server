@@ -1,0 +1,2 @@
+# Without an address it would answer on every network the box joins.
+ARGS="--web.listen-address=127.0.0.1:9100 --collector.systemd --collector.systemd.unit-include=.+[.]service --collector.textfile.directory=/run/minecraft_players"

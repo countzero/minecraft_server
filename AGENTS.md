@@ -65,7 +65,9 @@ names and addresses are fixed.
   that installs it, never `latest`; read the release notes before moving a pin.
 - The server shares the host's network and answers on TCP 25565 (Java) and on
   TCP and UDP 19132 (Bedrock, through Geyser); RCON on 25575 stays on loopback
-  (`rcon_guard.nft` in the `minecraft` role). Opening another port is the user's
+  (`rcon_guard.nft` in the `minecraft` role). The dashboards answer on TCP 80,
+  read-only and without a login; what feeds them stays on loopback
+  (`docs/operations.md` → *Dashboards*). Opening another port is the user's
   decision.
 - There is no whitelist: the server is reachable on the local network only. The
   only ops are the players in `MINECRAFT_OPS` in `.env`; all other

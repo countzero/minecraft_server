@@ -1,0 +1,5 @@
+# A website with the history of the machine and the Minecraft server
+# (docs/operations.md → Dashboards).
+- ansible.builtin.import_tasks: install_player_record.yml
+- ansible.builtin.import_tasks: install_node_exporter.yml
+- ansible.builtin.import_tasks: deploy_dashboards.yml

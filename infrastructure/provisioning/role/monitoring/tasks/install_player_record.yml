@@ -1,0 +1,32 @@
+- name: Copy the player record to '/usr/local/bin/minecraft_players.sh'.
+  ansible.builtin.copy:
+    src: minecraft_players.sh
+    dest: /usr/local/bin/minecraft_players.sh
+    owner: root
+    group: root
+    mode: '0755'
+  notify:
+    - Restart the player record.
+  tags:
+    - monitoring
+
+- name: Copy the player record's unit to '/etc/systemd/system/minecraft_players.service'.
+  ansible.builtin.copy:
+    src: minecraft_players.service
+    dest: /etc/systemd/system/minecraft_players.service
+    owner: root
+    group: root
+    mode: '0644'
+  notify:
+    - Restart the player record.
+  tags:
+    - monitoring
+
+- name: Start the player record at every boot.
+  ansible.builtin.systemd_service:
+    name: minecraft_players.service
+    daemon_reload: true
+    enabled: true
+    state: started
+  tags:
+    - monitoring

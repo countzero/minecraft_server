@@ -1,0 +1,103 @@
+# Grafana runs without root in the host's network, where ports below 1024 are
+# otherwise root's.
+- name: Let services without root listen on port 80.
+  ansible.posix.sysctl:
+    name: net.ipv4.ip_unprivileged_port_start
+    value: '80'
+    sysctl_file: /etc/sysctl.d/80-monitoring.conf
+  tags:
+    - monitoring
+
+- name: Create the monitoring's folders.
+  ansible.builtin.file:
+    path: "/srv/monitoring/{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+  loop:
+    - ''
+    - data
+    - victoriametrics
+    - grafana
+    - grafana/dashboards
+    - grafana/provisioning
+    # Grafana logs an error at every start for each of these that is missing.
+    - grafana/provisioning/alerting
+    - grafana/provisioning/dashboards
+    - grafana/provisioning/datasources
+    - grafana/provisioning/plugins
+  tags:
+    - monitoring
+
+- name: Copy the monitoring's settings to '/srv/monitoring/'.
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "/srv/monitoring/{{ item.dest }}"
+    owner: root
+    group: root
+    mode: '0644'
+  loop:
+    - src: scrape.yml
+      dest: victoriametrics/scrape.yml
+    - src: datasource.yml
+      dest: grafana/provisioning/datasources/datasource.yml
+    - src: dashboards.yml
+      dest: grafana/provisioning/dashboards/dashboards.yml
+    - src: overview.json
+      dest: grafana/dashboards/overview.json
+  notify:
+    - Restart the dashboards.
+  tags:
+    - monitoring
+
+- name: Download the dashboard of TickScope {{ monitoring_tickscope_version }}.
+  ansible.builtin.get_url:
+    url: "https://raw.githubusercontent.com/gzimbric/TickScope/v{{ monitoring_tickscope_version }}/assets/grafana/tickscope-dashboard.json"
+    dest: /srv/monitoring/tickscope-dashboard.json
+    checksum: "sha256:{{ monitoring_tickscope_dashboard_sha256 }}"
+    owner: root
+    group: root
+    mode: '0644'
+  tags:
+    - monitoring
+
+- name: Read TickScope's dashboard.
+  ansible.builtin.slurp:
+    src: /srv/monitoring/tickscope-dashboard.json
+  register: monitoring_tickscope_dashboard
+  check_mode: false
+  tags:
+    - monitoring
+
+# The file asks for its data source at a manual import, which provisioning skips.
+- name: Point TickScope's dashboard at VictoriaMetrics.
+  ansible.builtin.copy:
+    content: "{{ monitoring_tickscope_dashboard.content | b64decode | replace('${DS_PROMETHEUS}', 'victoriametrics') }}"
+    dest: /srv/monitoring/grafana/dashboards/tickscope.json
+    owner: root
+    group: root
+    mode: '0644'
+  notify:
+    - Restart the dashboards.
+  tags:
+    - monitoring
+
+- name: Copy the compose file to '/srv/monitoring/compose.yaml'.
+  ansible.builtin.copy:
+    src: compose.yaml
+    dest: /srv/monitoring/compose.yaml
+    owner: root
+    group: root
+    mode: '0644'
+  tags:
+    - monitoring
+
+- name: Start the dashboards.
+  community.docker.docker_compose_v2:
+    project_src: /srv/monitoring
+    state: present
+    wait: true
+    wait_timeout: 600
+  tags:
+    - monitoring

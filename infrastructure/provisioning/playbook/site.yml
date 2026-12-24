@@ -16,6 +16,7 @@
     - docker
     - minecraft
     - nas_backup
+    - monitoring
 
 # Hands the network of the machines that travel to NetworkManager: the box.
 - hosts: portable-machines

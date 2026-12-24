@@ -9,6 +9,7 @@
 # @see https://modrinth.com/plugin/chunky/versions
 # @see https://modrinth.com/plugin/geyser/versions
 # @see https://download.geysermc.org/v2/projects/floodgate
+# @see https://modrinth.com/plugin/tickscope/versions
 # @see https://github.com/itzg/docker-mc-backup/releases
 #
 # Both containers share the host's network: Geyser tells Bedrock clients the
@@ -48,6 +49,7 @@ services:
       MODRINTH_PROJECTS: |
         chunky:1.5.66
         geyser:TugZO98K
+        tickscope:AwTgNhpK
       # Modrinth has no Paper build of Floodgate.
       PLUGINS: https://download.geysermc.org/v2/projects/floodgate/versions/2.2.5/builds/141/downloads/spigot
       # The image's process runner kills Java this long after "stop", 60 s by

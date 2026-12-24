@@ -1,0 +1,13 @@
+[Unit]
+Description=Record who is online on the Minecraft server
+After=docker.service
+
+[Service]
+ExecStart=/usr/local/bin/minecraft_players.sh
+# In memory, so the file never wears the SSD and goes away with the service.
+RuntimeDirectory=minecraft_players
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,5 @@
+# TickScope's own dashboard, from the release that compose.yaml in the minecraft
+# role pins; both move together.
+# @see https://github.com/gzimbric/TickScope/releases
+monitoring_tickscope_version: 2.1.1
+monitoring_tickscope_dashboard_sha256: a0da9f1c2ed2a8d6c47f01f894438616e083dda1d5ce2fabae8bedba4ac609a5

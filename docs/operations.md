@@ -9,6 +9,7 @@ server, or helping a player join.
 - [Where Things Live](#where-things-live)
 - [Start and Stop](#start-and-stop)
 - [Administration](#administration)
+- [Dashboards](#dashboards)
 - [Pregenerating the World](#pregenerating-the-world)
 - [Backups](#backups): [The NAS Copy](#the-nas-copy), [Checking the NAS Copy](#checking-the-nas-copy)
 - [Restore](#restore): [From the Box's Archives](#from-the-boxs-archives), [From the NAS](#from-the-nas), [From Windows](#from-windows)
@@ -131,11 +132,15 @@ release notes ask for it.
 | `/usr/local/sbin/nas_backup`            | The NAS copy that `nas_backup.service` runs                  |
 | `/etc/nas_backup/`                      | The NAS copy's settings and login, written from `.env`       |
 | `/var/cache/nas_backup/data`            | The archive the last NAS copy unpacked                       |
+| `/srv/monitoring/compose.yaml`          | Grafana and VictoriaMetrics, deployed by `monitoring`        |
+| `/srv/monitoring/data`                  | The dashboards' history                                      |
+| `prometheus-node-exporter.service`      | Reads the box's metrics, on loopback                         |
+| `minecraft_players.service`             | Records once a minute who is online                          |
 
-Every setting lives in `infrastructure/provisioning/role/minecraft/` and
-`role/nas_backup/`, the NAS's address and login in the controller's `.env`; a
-change made by hand on the box is overwritten by the next production run.
-Commands below run on the box in `/srv/minecraft_server`.
+Every setting lives in `infrastructure/provisioning/role/minecraft/`,
+`role/nas_backup/` and `role/monitoring/`, the NAS's address and login in the
+controller's `.env`; a change made by hand on the box is overwritten by the next
+production run. Commands below run on the box in `/srv/minecraft_server`.
 
 ## Start and Stop
 
@@ -183,6 +188,44 @@ sudo docker compose exec minecraft rcon-cli whitelist on
 
 Entries persist in `data/whitelist.json`, and `whitelist on` persists in
 `data/server.properties`; the server has none of either until someone adds them.
+
+## Dashboards
+
+`http://minecraft.local` shows whether Java and Bedrock answer, who played when
+and for how long, slow ticks, and the box's CPU, memory, temperature, disk and
+network. *Game details* at the top opens TickScope's own dashboard. The history
+goes back one year.
+
+`http://minecraft.fritz.box` works at home as well, for a phone that does not
+resolve `.local` names, but Chrome and Edge ask before they open it: `.box` is a
+public top-level domain, and they warn of public sites without HTTPS
+(https://blog.google/security/chrome-now-warns-before-insecure-http-connections).
+
+Everyone on the same network sees it without a login, the players' names
+included, and nobody can change anything: the dashboards come from the
+`monitoring` role. Without a login Grafana's security releases matter
+(https://grafana.com/security/security-advisories/): check them monthly and
+before the box goes to another home, and move the pin in the role's
+`compose.yaml`.
+
+- **Slow ticks**: a tick has 50 ms, and one over 100 ms is a visible stutter.
+  The graphs miss work Paper does between two ticks; if the game stutters while
+  they look fine, `rcon-cli mspt` includes it. spark finds the cause:
+  `rcon-cli -- spark tickmonitor --threshold-tick 100` writes each slow tick and
+  the garbage collections to the server's log until it is entered again.
+- **Players**: asked once a minute, so a shorter visit can be missed. The dot in
+  front of a name marks Bedrock; a Bedrock player with a linked Java account
+  shows up as Java.
+- **Online** means that the server answers, not that a login works or that a
+  Bedrock client's version is supported (*Bedrock Updates*).
+- **A gap** means the box was off. A pulled plug loses up to the last five
+  minutes, which are kept in memory to spare the SSD.
+
+Why these parts: TickScope counts every tick, where spark's and Paper's own
+numbers are averages and maxima that hide how many were slow. Rejected: Beszel,
+which has no game metrics and thins the history of short sessions away; Netdata,
+several times the memory; Plan, one value per minute; Prometheus, about twice
+VictoriaMetrics' memory.
 
 ## Pregenerating the World
 
